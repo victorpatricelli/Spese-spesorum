@@ -14,8 +14,10 @@ function impostaModo(m){
   });
   $("buyBox").hidden = m !== "compra";
   $("sellBox").hidden = m !== "vendi";
+  $("divBox").hidden = m !== "dividendo";
   sicuro(aggiornaTesta);
   if(m === "vendi") caricaVendita();
+  if(m === "dividendo") caricaDividendo();
 }
 $("modoOp").onclick = e => {
   const b = e.target.closest("[data-m]"); if(!b || b.dataset.m === modoOp) return;
