@@ -542,6 +542,12 @@ button.pill{border:none;cursor:pointer;font-family:inherit}
 .acq-vuota{font-size:14px;color:var(--ink-3);text-align:center;padding:6px 0;display:flex;align-items:center;justify-content:center;gap:8px}
 .acq-vuota .ms{font-size:19px}
 .acq-prev.inch{padding:16px 18px 10px}
+.modo-op{margin:0 0 16px;width:100%}
+.modo-op button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;font-weight:600}
+.modo-op button .ms{font-size:19px}
+.ven-tutte{border:none;background:var(--sheet-2);color:var(--ink-2);font:600 11px var(--f-ui);border-radius:999px;padding:2px 9px;margin-left:6px;cursor:pointer;vertical-align:1px}
+.ven-tutte:active{transform:scale(.95)}
+.acq-row b.su{color:var(--good-c)}.acq-row b.giu{color:var(--bad-c)}
 
 /* ═══════════ avvisi, finestre ═══════════ */
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px);width:calc(100% - 32px);max-width:528px;

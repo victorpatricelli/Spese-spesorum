@@ -11,7 +11,7 @@ function aggiornaTesta(){
     port: pagPort === 0 ? ["Portafoglio", setDati ? "Riepilogo del weekend" : "Riepilogo: sabato e domenica"]
         : !portLibero() ? ["Portafoglio", "Una volta al giorno"]
         : ["Portafoglio", port && port.aggiornato ? "aggiornato alle " + (String(port.aggiornato).split(" ")[1] || port.aggiornato) : "Investimenti"],
-    buy:  ["Acquisto", "Registra titoli comprati"]
+    buy:  typeof modoOp !== "undefined" && modoOp === "vendi" ? ["Vendita", "Registra titoli venduti"] : ["Acquisto", "Registra titoli comprati"]
   }[vista] || ["Spese", ""];
   $("ptitle").textContent = t[0];
   $("tsopra").textContent = t[1];
@@ -41,7 +41,7 @@ $("nav").onclick = e => {
     if(vista==="sum")  caricaRiepilogo();
     if(vista==="year") caricaAnni();
     if(vista==="port") mostraPaginaPort();
-    if(vista==="buy")  caricaAcquisto();
+    if(vista==="buy")  { caricaAcquisto(); if(typeof caricaVendita === "function" && modoOp === "vendi") caricaVendita(); }
   });
 };
 window.addEventListener("scroll", () => $("appbar").classList.toggle("su", window.scrollY > 4), {passive:true});

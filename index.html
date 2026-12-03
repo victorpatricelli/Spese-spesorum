@@ -163,7 +163,7 @@
       <div class="pg-mid"><b id="pgNome">La settimana</b><div class="pg-dots" id="pgDots"><i class="on"></i><i></i></div></div>
       <button type="button" class="frec rip" id="pgDopo" aria-label="Pagina dopo"><span class="ms">chevron_right</span></button>
     </div>
-    <button type="button" class="vai-acq rip" id="vaiAcquisto"><span class="ms">shopping_bag</span><span><b>Registra un acquisto</b><small>Titoli comprati: aggiorna quote, prezzo di carico e liquidità</small></span><span class="ms">chevron_right</span></button>
+    <button type="button" class="vai-acq rip" id="vaiAcquisto"><span class="ms">shopping_bag</span><span><b>Registra un acquisto o una vendita</b><small>Aggiorna quote, prezzo di carico, liquidità e guadagni</small></span><span class="ms">chevron_right</span></button>
     <div id="setbody"><div class="skel" style="height:320px"></div></div>
     <div id="portbody" hidden><div class="skel" style="height:200px"></div><div class="skel" style="height:260px"></div></div>
   </main>
@@ -171,6 +171,11 @@
   <!-- ═════════ ACQUISTO ═════════ -->
   <main id="viewBuy" class="view" hidden>
     <button type="button" class="btn testo rip torna" id="tornaPort"><span class="ms">chevron_left</span>Portafoglio</button>
+    <div class="seg hl-on modo-op" id="modoOp" role="tablist">
+      <button type="button" class="on" data-m="compra" role="tab"><span class="ms">shopping_bag</span>Compra</button>
+      <button type="button" data-m="vendi" role="tab"><span class="ms">sell</span>Vendi</button>
+    </div>
+    <div id="buyBox">
     <div class="passo-n"><i>1</i><b>Titolo</b><span id="acqHint"></span></div>
     <div class="acq-tit" id="acqTit"><div class="vuoto" style="width:100%">Carico i titoli…</div></div>
     <div class="acq-pos" id="acqPos" style="display:none"></div>
@@ -201,6 +206,41 @@
       <div class="sez-t"><b>Ultimo acquisto</b><span>scheda «Movimenti»</span></div>
       <div id="acqUlt"></div>
     </section>
+    </div>
+
+    <!-- ═════════ VENDITA ═════════ -->
+    <div id="sellBox" hidden>
+    <div class="passo-n"><i>1</i><b>Titolo</b><span id="venHint"></span></div>
+    <div class="acq-tit" id="venTit"><div class="vuoto" style="width:100%">Carico i titoli…</div></div>
+    <div class="acq-pos" id="venPos" style="display:none"></div>
+
+    <div class="sez">
+      <div class="passo-n"><i>2</i><b>Dettagli</b></div>
+      <div class="acq-grid">
+        <div><span class="etich">Quote <button type="button" class="ven-tutte rip" id="venTutte">tutte</button></span><div class="campo"><span class="ms">tag</span><input type="text" id="venQ" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>
+        <div><span class="etich" id="venPlab">Prezzo</span><div class="campo"><span class="ms" id="venPic">sell</span><input type="text" id="venP" inputmode="decimal" placeholder="0,00" autocomplete="off"></div></div>
+        <div><span class="etich">Commissioni €</span><div class="campo"><span class="ms">receipt_long</span><input type="text" id="venC" inputmode="decimal" placeholder="0,00" autocomplete="off"></div></div>
+        <div><span class="etich">Data</span><div class="campo"><span class="ms">event</span><input type="date" id="venD"></div></div>
+        <div class="full" id="venFxBox" style="display:none"><span class="etich">Cambio EUR/USD</span><div class="campo"><span class="ms">currency_exchange</span><input type="text" id="venFx" inputmode="decimal" placeholder="1,1600" autocomplete="off"></div></div>
+      </div>
+    </div>
+
+    <div class="sez">
+      <div class="passo-n"><i>3</i><b>Aggiungi alla liquidità</b><span id="venContoHint"></span></div>
+      <div class="seg" id="venConti"></div>
+    </div>
+
+    <div class="sez">
+      <div class="carta acq-prev" id="venPrev"><div class="acq-vuota">Scegli il titolo e inserisci quote e prezzo.</div></div>
+      <button class="cta rip" id="venGo" disabled style="margin-top:12px"><span class="ms">sell</span><span id="venGoTxt">Registra vendita</span></button>
+      <div id="venErr"></div>
+    </div>
+
+    <section class="sez">
+      <div class="sez-t"><b>Ultima vendita</b><span>scheda «Vendite»</span></div>
+      <div id="venUlt"></div>
+    </section>
+    </div>
   </main>
 </div>
 
@@ -255,5 +295,6 @@
 <script src="js/7-anno.js"></script>
 <script src="js/8-portafoglio.js"></script>
 <script src="js/9-acquisto-avvio.js"></script>
+<script src="js/10-vendita.js"></script>
 </body>
 </html>
