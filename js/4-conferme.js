@@ -65,8 +65,9 @@ function indovinaVoce(esercente){
 }
 const walletImparata = w => !!w.voce && !!voceDaNome(w.voce);
 const walletVoce = w => (walletImparata(w) ? voceDaNome(w.voce) : indovinaVoce(w.esercente));
-/* Cashback per conto: l'importo registrato è già al netto (es. Trading 212 1,5%). */
-const CASHBACK = { "Trading 212": 0.015 };
+/* Cashback per conto: l'importo registrato è già al netto (es. { "Conto": 0.015 } = 1,5%).
+   Trading 212 ha tolto il cashback (dic 2026): nessun conto ne ha più. */
+const CASHBACK = {};
 const walletCb = w => CASHBACK[w.conto] || 0;
 const walletNetto = w => w.importo == null ? null : Math.round(w.importo * (1 - walletCb(w)) * 100) / 100;
 const walletNota = w => (w.esercente || "") +
