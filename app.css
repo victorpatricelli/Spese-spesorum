@@ -1049,3 +1049,221 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px so
 /* in scuro le ombre sono più corte: restano leggibili senza abbagliare */
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){--sh-1:2px 2px 0 var(--shd);--sh-2:3px 3px 0 var(--shd);--sh-3:4px 4px 0 var(--shd);--sh-cta:4px 4px 0 var(--shd)} }
 :root[data-theme="dark"]{--sh-1:2px 2px 0 var(--shd);--sh-2:3px 3px 0 var(--shd);--sh-3:4px 4px 0 var(--shd);--sh-cta:4px 4px 0 var(--shd)}
+
+/* ═══════════════════════════════════════════════════════════════
+   CLAUDE  ·  design system (dicembre 2026)
+   Ripreso dalla nuova app di Claude per telefono:
+   · testata grigia con pulsanti tondi, il contenuto sta su un pannello
+     chiaro con gli angoli alti arrotondati;
+   · niente bordi scuri né ombre piene: superfici piatte, grigi caldi;
+   · l'azione principale è nera (bianca nello scuro), come il tasto
+     della voce di Claude; l'arancio terracotta solo come accento;
+   · barra in basso con sole icone, la scheda attiva su una pillola grigia;
+   · «Nuova spesa» è una casella tonda come «Chiedi a Claude».
+   Questo strato sta in fondo e sostituisce Giardino: per tornare
+   indietro basta cancellarlo.
+   ═══════════════════════════════════════════════════════════════ */
+:root{
+  color-scheme:light;
+  --testa:#F3F2EE;
+  --paper:#FFFFFF;--sheet:#F6F5F1;--sheet-2:#EEEDE8;--sheet-3:#E3E1DA;--rule:#ECEBE6;--rule-2:#D9D7CF;
+  --ink:#141413;--ink-2:#3D3D3A;--ink-3:#73726C;
+  --bd:var(--rule);--shd:transparent;--b:1px;
+  --hl:#141413;--on-hl:#FFFFFF;--hl-s:#EEEDE8;--hl-t:#141413;--hl-c:#D97757;--pri:#C6613F;
+  --cta:#141413;--on-cta:#FFFFFF;
+  --tasto:#F3F2EE;--tasto-op:#E7E5DE;--on-tasto-op:#141413;--tasto-fn:#F8E5DC;--on-tasto-fn:#9A3F1F;
+  --card:#F6F5F1;--card-2:rgba(20,20,19,.06);--card-rule:rgba(20,20,19,.1);--card-text:#141413;--card-text-2:#73726C;
+  --good:#2F7D4F;--good-s:#E2F1E7;--on-good-s:#123A22;
+  --warn:#9A5A0B;--warn-s:#FBEBD2;--on-warn-s:#3D2504;
+  --bad:#C0392B;--bad-s:#FBE4E0;--on-bad-s:#4A110A;
+  --good-c:#2F7D4F;--warn-c:#D08A1E;--bad-c:#C0392B;
+  --scrim:rgba(20,20,19,.4);
+  --sh-1:none;--sh-2:none;--sh-3:none;--sh-cta:none;
+  --morbida:0 6px 24px rgba(20,20,19,.07),0 1px 3px rgba(20,20,19,.05);
+  --f-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-num:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r:20px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+  color-scheme:dark;
+  --testa:#0E0E0D;
+  --paper:#1B1B1A;--sheet:#252523;--sheet-2:#2E2E2C;--sheet-3:#3A3A37;--rule:#2C2C2A;--rule-2:#3D3D3A;
+  --ink:#EDECE8;--ink-2:#C3C1B9;--ink-3:#8E8C85;
+  --hl:#EDECE8;--on-hl:#141413;--hl-s:#2E2E2C;--hl-t:#EDECE8;--hl-c:#E08A6B;--pri:#E08A6B;
+  --cta:#EDECE8;--on-cta:#141413;
+  --tasto:#2A2A28;--tasto-op:#353532;--on-tasto-op:#EDECE8;--tasto-fn:#4A2A1F;--on-tasto-fn:#F6CDBD;
+  --card:#252523;--card-2:rgba(255,255,255,.07);--card-rule:rgba(255,255,255,.12);--card-text:#EDECE8;--card-text-2:#8E8C85;
+  --good:#6CC08E;--good-s:#183324;--on-good-s:#D5F2E0;
+  --warn:#E9B062;--warn-s:#3A2A10;--on-warn-s:#FBEACB;
+  --bad:#F08C7E;--bad-s:#43201B;--on-bad-s:#FCE3DE;
+  --good-c:#6CC08E;--warn-c:#E9B062;--bad-c:#F08C7E;
+  --scrim:rgba(0,0,0,.6);
+  --sh-1:none;--sh-2:none;--sh-3:none;--sh-cta:none;
+  --morbida:0 6px 24px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --testa:#0E0E0D;
+  --paper:#1B1B1A;--sheet:#252523;--sheet-2:#2E2E2C;--sheet-3:#3A3A37;--rule:#2C2C2A;--rule-2:#3D3D3A;
+  --ink:#EDECE8;--ink-2:#C3C1B9;--ink-3:#8E8C85;
+  --hl:#EDECE8;--on-hl:#141413;--hl-s:#2E2E2C;--hl-t:#EDECE8;--hl-c:#E08A6B;--pri:#E08A6B;
+  --cta:#EDECE8;--on-cta:#141413;
+  --tasto:#2A2A28;--tasto-op:#353532;--on-tasto-op:#EDECE8;--tasto-fn:#4A2A1F;--on-tasto-fn:#F6CDBD;
+  --card:#252523;--card-2:rgba(255,255,255,.07);--card-rule:rgba(255,255,255,.12);--card-text:#EDECE8;--card-text-2:#8E8C85;
+  --good:#6CC08E;--good-s:#183324;--on-good-s:#D5F2E0;
+  --warn:#E9B062;--warn-s:#3A2A10;--on-warn-s:#FBEACB;
+  --bad:#F08C7E;--bad-s:#43201B;--on-bad-s:#FCE3DE;
+  --good-c:#6CC08E;--warn-c:#E9B062;--bad-c:#F08C7E;
+  --scrim:rgba(0,0,0,.6);
+  --sh-1:none;--sh-2:none;--sh-3:none;--sh-cta:none;
+  --morbida:0 6px 24px rgba(0,0,0,.35);
+}
+
+/* base: testo normale, cifre con lo stesso carattere, niente «stretto e pesante» */
+body{font-size:15px;line-height:22px;letter-spacing:-.005em}
+.t-tit,.sez-t b,.foglio-t b,.dialog h3,.busta h3,.st-fine b,.passo-n b,.pg-mid b,.carta-t b,
+.inch-big,.q-v,.amt .nm,.libro .v,.pf-delta,.st-num,.busta .quando,.pf-dcen b,.pf-in input,
+.riga .v,.crow .vl b,.pf-crow .vl,.pf-stats .v,.pf-mvtop .v,.srow span,.key{font-stretch:100%;font-variant-numeric:tabular-nums}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+
+/* ── testata grigia + pannello chiaro con gli angoli alti tondi ── */
+html,body{background:var(--paper)}
+.testa{margin:0 -16px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;align-items:center;justify-content:flex-start;gap:12px;
+  background:var(--testa);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.testa.su{box-shadow:none}
+.testa::after{content:"";position:absolute;left:0;right:0;top:100%;height:30px;background:var(--testa);pointer-events:none;
+  -webkit-mask:radial-gradient(circle at 30px 30px,transparent 29.5px,#000 30px) left top/30px 30px no-repeat,
+               radial-gradient(circle at 0 30px,transparent 29.5px,#000 30px) right top/30px 30px no-repeat;
+          mask:radial-gradient(circle at 30px 30px,transparent 29.5px,#000 30px) left top/30px 30px no-repeat,
+               radial-gradient(circle at 0 30px,transparent 29.5px,#000 30px) right top/30px 30px no-repeat}
+#brand{order:-1}
+.t-sx{display:flex;flex-direction:column-reverse}
+.t-tit{font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.015em;margin:0}
+.t-sopra{font-size:12.5px;line-height:16px;font-weight:400;color:var(--ink-3)}
+.ico-btn{width:50px;height:50px;border:none;border-radius:50%;background:var(--paper);color:var(--ink);box-shadow:none}
+.ico-btn:active{transform:scale(.94);box-shadow:none}
+.ico-btn .ms{font-size:22px}
+.wrap > main{padding-top:14px}
+
+/* ── superfici: piatte, grigio caldo, senza bordo ── */
+.carta,.lista,.libro,.det,.vai-acq{border:none;border-radius:var(--r);background:var(--sheet);box-shadow:none}
+.det{border-radius:var(--r)}
+.det-r ~ .det-r,.det-r + .picker{border-top:1px solid var(--rule-2)}
+.vai-acq:active{transform:scale(.99);box-shadow:none}
+.vuoto{border:1px dashed var(--rule-2)}
+.sez-t b{font-size:17px;line-height:24px;font-weight:600;letter-spacing:-.01em}
+.passo-n b,.pg-mid b,.carta-t b{font-weight:600}
+.passo-n i{border:none;background:var(--sheet-2);color:var(--ink)}
+
+/* riquadro dei numeri grandi: grigio chiaro, cifre nere */
+.inch{--hl:var(--hl-c);--hl-s:rgba(217,119,87,.18);background:var(--card);color:var(--card-text);border:none;border-radius:28px;box-shadow:none}
+.inch-big,.q-v{font-weight:600;letter-spacing:-.03em}
+.inch-big{font-size:48px;line-height:52px}
+.q-v{font-size:38px;line-height:42px}
+.inch-bar{background:var(--card-rule);height:8px;border-radius:4px}
+.inch-bar > i{background:var(--ink);border-radius:4px}
+.inch-bar > i.good{background:var(--good-c)}.inch-bar > i.warn{background:var(--warn-c)}.inch-bar > i.bad{background:var(--bad-c)}
+.inch-bar .passo{box-shadow:0 0 0 2px var(--card)}
+.inch-nota{border-top-color:var(--card-rule)}
+.inch .pill.neu{background:var(--card-2);color:var(--ink-2)}
+.pf-ref{background:var(--card-2)}
+.acq-row + .acq-row{border-top-color:var(--card-rule)}
+
+/* ── pulsanti ── */
+.btn{border:none;background:var(--sheet-2);color:var(--ink);box-shadow:none;font-weight:600}
+.btn:active{transform:scale(.97);box-shadow:none}
+.btn.pieno{background:var(--hl);color:var(--on-hl)}
+.btn.tenue{background:var(--sheet-2)}
+.btn.testo{background:transparent;color:var(--ink);text-decoration:none}
+.link{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-thickness:1.5px;text-decoration-color:var(--rule-2);text-underline-offset:4px}
+.cta{height:56px;border:none;border-radius:999px;background:var(--cta);color:var(--on-cta);font-weight:600;box-shadow:none}
+.cta:active{transform:scale(.98);box-shadow:none}
+.cta:disabled{background:var(--sheet-2);color:var(--ink-3);border:none}
+.cta.fatto,.cta.fatto:disabled{background:var(--good);color:#fff}
+.pm,.frec{border:none;border-radius:50%;background:var(--sheet-2);color:var(--ink);box-shadow:none}
+.pm:active,.frec:active{transform:scale(.92);box-shadow:none}
+.frec:disabled{opacity:.4}
+
+/* ── chip, segmenti, campi: pillole grigie, la scelta in nero ── */
+.chip{border:none;background:var(--sheet-2);color:var(--ink);font-weight:500}
+.chip.on{background:var(--hl);color:var(--on-hl)}
+.seg{border:none;background:var(--sheet-2);padding:3px}
+.seg button.on,.seg .chip.on,.temi input:checked + span{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(20,20,19,.12)}
+.seg.hl-on button.on{background:var(--hl);color:var(--on-hl)}
+.det-r .seg{background:var(--sheet-3)}
+.campo input,.reg-az .campo input{border:1px solid var(--rule-2);background:var(--paper)}
+.campo input:focus{border-color:var(--ink-3);box-shadow:none}
+.bedit input,.pf-in{border:1px solid var(--rule-2);background:var(--paper)}
+.qd,.tile .qd,.qd.sm{border-radius:50%}
+.barre .tip,.tbl tr.sel td:first-child span{background:var(--hl);color:var(--on-hl)}
+.busta-ic::before{background:var(--sheet-2);border:none;box-shadow:none}
+.busta-ic .ms{color:var(--ink)}
+.pf-mvtop > div,.st-prox,.pf-mvnote{border:1px solid var(--rule-2)}
+.err,.avv{border:none}
+
+/* ── «Nuova spesa»: una casella tonda come «Chiedi a Claude» ── */
+.cta-bar{bottom:calc(80px + env(safe-area-inset-bottom))}
+.cta-bar .cta{height:64px;justify-content:flex-start;gap:14px;padding:0 8px;border:1px solid var(--rule-2);
+  background:var(--paper);color:var(--ink-3);font-size:17px;font-weight:400;box-shadow:var(--morbida)}
+.cta-bar .cta .ms{width:48px;height:48px;border-radius:50%;background:var(--sheet-2);color:var(--ink);font-size:26px;
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.cta-bar .cta::before{content:"keyboard";order:2;margin-left:auto;width:48px;height:48px;border-radius:50%;background:var(--cta);color:var(--on-cta);
+  font-family:"Material Symbols Rounded";font-size:24px;line-height:48px;text-align:center;font-feature-settings:"liga";
+  font-variation-settings:"FILL" 0,"wght" 400,"GRAD" 0,"opsz" 24;position:static;opacity:1}
+.cta-bar .cta:active{transform:scale(.985)}
+
+/* ── barra in basso: solo icone, la scheda attiva su una pillola grigia ── */
+.nav{padding:4px 16px calc(8px + env(safe-area-inset-bottom));background:var(--paper)}
+.nav .in{background:transparent;border:none;border-radius:0;padding:0;box-shadow:none;max-width:460px}
+.nav button{height:60px;color:var(--ink-2);border-radius:999px}
+.nav button .ms{font-size:27px;font-variation-settings:"FILL" 0,"wght" 350,"GRAD" 0,"opsz" 24}
+.nav button.on{color:var(--ink)}
+.nav button.on .ms{font-variation-settings:"FILL" 1,"wght" 400,"GRAD" 0,"opsz" 24}
+.nav button .t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.nav-ind{height:60px;background:var(--sheet-2);border-radius:999px}
+.nav button:active .ms{transform:scale(.9)}
+
+/* ── foglio «Nuova spesa» ── */
+@media (max-width:979px){ .foglio-in{border-top:none;border-radius:30px 30px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.12)} }
+.foglio-t b{font-size:18px;font-weight:600}
+.foglio-t .ico-btn{width:44px;height:44px;background:var(--sheet-2)}
+.foglio-man{background:var(--rule-2)}
+.importo{background:transparent;border:none;border-radius:0;box-shadow:none;padding:6px 0 4px}
+.importo .amt .nm{color:var(--ink);font-size:72px;line-height:76px;font-weight:600;letter-spacing:-.04em}
+.importo .amt .nm.lungo{font-size:44px;line-height:60px}
+.importo .amt .nm.zero{color:var(--ink-3);opacity:.5}
+.importo .amt .nm .dec{color:var(--ink-3)}
+.importo .amt .cur{color:var(--ink-3);font-weight:500}
+.importo .amt .cursor{background:var(--pri);height:50px;width:2.5px}
+.importo .amt .espr{background:var(--sheet-2);color:var(--ink)}
+.importo .voce-sc{color:var(--ink-3)}.importo .voce-sc b{color:var(--ink)}
+.importo .svuota{color:var(--ink-2);font-weight:500}
+.importo .pm{background:var(--sheet-2);color:var(--ink);border:none;box-shadow:none}
+.rapidi .chip{height:38px;background:var(--sheet-2);color:var(--ink);border:none;box-shadow:none;font-weight:500}
+.rapidi .chip:active{transform:scale(.95);box-shadow:none}
+.tile{border:none;background:var(--sheet-2);box-shadow:none}
+.tile.on{background:var(--hl);color:var(--on-hl)}.tile.on .c{color:var(--on-hl);opacity:.7}
+.tile.cerca{border:1px dashed var(--rule-2);background:transparent}
+/* tastierino: tasti tondi grigi come il microfono di Claude */
+.pad{gap:12px 12px}
+.key{border:none;border-radius:50%;background:var(--tasto);color:var(--ink);font-weight:500;font-size:27px;box-shadow:none;
+  transition:transform .08s var(--ease),background-color .15s}
+.key:active,.key.premuto{border-radius:50%;background:var(--sheet-3);transform:scale(.93);box-shadow:none}
+.key.op{border-radius:50%;background:var(--tasto-op);color:var(--on-tasto-op);box-shadow:none}
+.key.op:active,.key.op.premuto{border-radius:50%;background:var(--sheet-3);transform:scale(.93)}
+.key.fn{border-radius:50%;background:var(--tasto-fn);color:var(--on-tasto-fn);box-shadow:none}
+.key.fn:active,.key.fn.premuto{background:var(--tasto-fn);transform:scale(.93)}
+.band{background:var(--sheet-3)}
+.wopt.sel{color:var(--ink)}
+
+/* ── avvisi e finestre ── */
+.dialog{border:none;border-radius:28px;box-shadow:var(--morbida)}
+.dialog .dic{border:none;background:var(--sheet-2);color:var(--ink)}
+.toast{border:none;border-radius:999px;box-shadow:var(--morbida)}
+.avviso{border:none;border-radius:22px;box-shadow:var(--morbida)}
+#walletBox .riga.sel{box-shadow:inset 3px 0 0 var(--pri);background:var(--sheet-2)}
+
+/* su PC la testata resta in riga con il resto */
+@media (min-width:980px){ .testa{margin:0 -24px;padding-left:24px;padding-right:24px} }

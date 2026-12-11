@@ -146,7 +146,7 @@ function applicaTema(t){
   const r = document.documentElement;
   if(t === "light" || t === "dark") r.setAttribute("data-theme", t); else r.removeAttribute("data-theme");
   const scuro = t === "dark" || (t !== "light" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", scuro ? "#0F1711" : "#EFF4EA"));
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", scuro ? "#0E0E0D" : "#F3F2EE"));
 }
 applicaTema(pref.tema);
 
