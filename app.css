@@ -1267,3 +1267,78 @@ html,body{background:var(--paper)}
 
 /* su PC la testata resta in riga con il resto */
 @media (min-width:980px){ .testa{margin:0 -24px;padding-left:24px;padding-right:24px} }
+
+/* ═══════════════════════════════════════════════════════════════
+   … + GOOGLE  (dicembre 2026)
+   La struttura resta quella di Claude (testata, pannello, barra a icone,
+   casella «Nuova spesa»). Da Google arrivano:
+   · il carattere Google Sans Flex;
+   · grigi freddi al posto di quelli caldi, e il blu Google come accento;
+   · campo di ricerca grigio pieno, a pillola, come la barra di Google;
+   · mesi e Compra/Vendi/Dividendo come le schede «Tutti · Immagini · Video»,
+     testo con una lineetta sotto la scelta;
+   · pulsanti secondari con il solo contorno, come «Mostra altro»;
+   · scelte e tasti delle operazioni in blu tenue, come la Calcolatrice Google.
+   ═══════════════════════════════════════════════════════════════ */
+:root{
+  --testa:#F0F4F9;
+  --paper:#FFFFFF;--sheet:#F3F6FB;--sheet-2:#E9EEF6;--sheet-3:#DDE3EA;--rule:#E3E8EF;--rule-2:#C4C7C5;
+  --ink:#1F1F1F;--ink-2:#444746;--ink-3:#5E6368;
+  --hl:#0B57D0;--on-hl:#FFFFFF;--hl-s:#D3E3FD;--hl-t:#041E49;--hl-c:#0B57D0;--pri:#0B57D0;
+  --cta:#0B57D0;--on-cta:#FFFFFF;
+  --tasto:#E9EEF6;--tasto-op:#D3E3FD;--on-tasto-op:#041E49;--tasto-fn:#FFDAD6;--on-tasto-fn:#8C1D18;
+  --card:#F3F6FB;--card-2:rgba(31,31,31,.06);--card-rule:rgba(31,31,31,.1);--card-text:#1F1F1F;--card-text-2:#5E6368;
+  --link:#0B57D0;
+  --f-ui:"Google Sans Flex","Google Sans",system-ui,-apple-system,Roboto,sans-serif;
+  --f-num:"Google Sans Flex","Google Sans",system-ui,-apple-system,Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+  --testa:#131314;
+  --paper:#1F1F20;--sheet:#282A2C;--sheet-2:#303134;--sheet-3:#3C4043;--rule:#2F3033;--rule-2:#5F6368;
+  --ink:#E3E3E3;--ink-2:#C4C7C5;--ink-3:#9AA0A6;
+  --hl:#A8C7FA;--on-hl:#062E6F;--hl-s:#004A77;--hl-t:#D3E3FD;--hl-c:#A8C7FA;--pri:#A8C7FA;
+  --cta:#A8C7FA;--on-cta:#062E6F;
+  --tasto:#303134;--tasto-op:#004A77;--on-tasto-op:#D3E3FD;--tasto-fn:#601410;--on-tasto-fn:#FFDAD6;
+  --card:#282A2C;--card-2:rgba(255,255,255,.07);--card-rule:rgba(255,255,255,.12);--card-text:#E3E3E3;--card-text-2:#9AA0A6;
+  --link:#A8C7FA;
+  }
+}
+:root[data-theme="dark"]{
+  --testa:#131314;
+  --paper:#1F1F20;--sheet:#282A2C;--sheet-2:#303134;--sheet-3:#3C4043;--rule:#2F3033;--rule-2:#5F6368;
+  --ink:#E3E3E3;--ink-2:#C4C7C5;--ink-3:#9AA0A6;
+  --hl:#A8C7FA;--on-hl:#062E6F;--hl-s:#004A77;--hl-t:#D3E3FD;--hl-c:#A8C7FA;--pri:#A8C7FA;
+  --cta:#A8C7FA;--on-cta:#062E6F;
+  --tasto:#303134;--tasto-op:#004A77;--on-tasto-op:#D3E3FD;--tasto-fn:#601410;--on-tasto-fn:#FFDAD6;
+  --card:#282A2C;--card-2:rgba(255,255,255,.07);--card-rule:rgba(255,255,255,.12);--card-text:#E3E3E3;--card-text-2:#9AA0A6;
+  --link:#A8C7FA;
+}
+body{letter-spacing:0}
+.t-tit{font-weight:500;font-size:19px}
+.sez-t b,.foglio-t b,.dialog h3{font-weight:500}
+.inch-big,.q-v,.importo .amt .nm{font-weight:500;letter-spacing:-.02em}
+.key{font-weight:400}
+
+/* scelte: blu tenue, come i filtri di Google */
+.chip.on,.tile.on{background:var(--hl-s);color:var(--hl-t)}
+.tile.on .c{color:var(--hl-t)}
+.inch-bar > i{background:var(--pri)}
+.link{color:var(--link);text-decoration:none}
+.btn.testo{color:var(--link)}
+
+/* ricerca: la barra di Google */
+.campo.coda input,.reg-az .campo input{height:52px;border:none;border-radius:999px;background:var(--sheet-2);padding-left:48px;font-size:16px}
+.campo.coda > .ms{left:18px}
+.campo.coda input:focus{box-shadow:0 0 0 2px var(--pri)}
+
+/* pulsanti secondari: solo il contorno, come «Mostra altro» */
+.btn.tenue,.reg-az .btn{background:transparent;border:1px solid var(--rule-2);color:var(--ink);height:52px}
+
+/* schede di testo con la lineetta: mesi e Compra/Vendi/Dividendo */
+.seg.tabmesi,.seg.modo-op{background:transparent;border:none;border-radius:0;padding:0;gap:4px;border-bottom:1px solid var(--rule)}
+.seg.tabmesi button,.seg.modo-op button{position:relative;background:transparent!important;color:var(--ink-3);border-radius:0;height:46px;padding:0 12px;
+  font-size:15.5px;font-weight:500;box-shadow:none!important}
+.seg.tabmesi button.on,.seg.modo-op button.on{color:var(--ink)}
+.seg.tabmesi button.on::after,.seg.modo-op button.on::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--pri)}
+.seg.modo-op button .ms{font-size:18px}
