@@ -14,15 +14,16 @@ const giorniFra = (a, b) => (Date.UTC(+b.slice(0,4), +b.slice(5,7)-1, +b.slice(8
                              Date.UTC(+a.slice(0,4), +a.slice(5,7)-1, +a.slice(8,10))) / 86400000;
 
 function caricaPortafoglio(forza, sottofondo){
-  const vede = () => vista === "port" && pagPort === 1 && portLibero();
+  const vede = () => vista === "port" && pagPort === 1;
   if(port && !forza){ if(!sottofondo && vede()) renderPortafoglio(); if(!vecchi.port) return; }
   // con dati già a schermo gira solo l'icona di aggiornamento
   if(!sottofondo){
     if(port && $("pfRef")) $("pfRef").classList.add("gira");
-    else $("portbody").innerHTML = `<div class="skeleton" style="height:140px"></div><div class="skeleton"></div>`;
+    else $("portbody").innerHTML = `<div class="skel" style="height:140px"></div><div class="skel"></div>`;
   }
   const p = prendi("port", "portafoglio", [], forza && !!port);
-  p.then(d => { if(!valida("port", p)) return; vecchi.port = false; port = d; if(vede()) renderPortafoglio(); },
+  p.then(d => { if(!valida("port", p)) return; vecchi.port = false; port = d; if(vede()) renderPortafoglio();
+      if(typeof caricaTitoli === "function") caricaTitoli(true).catch(() => {}); },
     err => {
       if(!valida("port", p)) return;
       if($("pfRef")) $("pfRef").classList.remove("gira");
@@ -367,7 +368,7 @@ function bloccoOggi(pos){
 
   const righe = d.map((x, i) => {
     const c = cls(x[k]), w = Math.abs(x[k]) / max * 50;
-    return `<div class="pf-mv">${avatarSm(x)}<div class="pf-mvc">
+    return `<div class="pf-mv" data-tit="${esc(x.nome)}" role="button" tabindex="0">${avatarSm(x)}<div class="pf-mvc">
         <div class="pf-mvh"><span class="nm">${esc(x.nome)}</span><span class="vv ${c ? c+"-t" : ""}">${fP(x[k])}</span></div>
         <div class="pf-mvt"><i class="z"></i>${c ? `<i class="b ${c}" style="width:${w.toFixed(2)}%;animation-delay:${i*45}ms"></i>` : ``}</div>
         <div class="pf-mvf"><span>${fS(x[kS])}</span><span>${eur0(x.valore)}</span></div></div></div>`;
@@ -390,10 +391,11 @@ function bloccoPosizioni(pos){
     return `<div class="pf-lgrp"><span>${esc(g)}</span><span>${eur0(tot)}</span></div>` + righe.map(p => {
       const pill = p.rend != null ? `<span class="pf-pill ${p.rend>=0?"up":"down"}">${pcs(p.rend)}</span>` : ``;
       const oggi = p.varEur != null ? `<span class="pf-oggi">oggi ${segno(p.varEur)}</span>` : ``;
-      return `<div class="riga pf-pos">${avatar(p)}
+      return `<div class="riga pf-pos" data-tit="${esc(p.nome)}" role="button" tabindex="0" aria-label="Dettagli di ${esc(p.nome)}">${avatar(p)}
         <span class="tx"><div class="t1">${esc(p.nome)}</div>
           <div class="t2">${p.quote!=null ? p.quote.toLocaleString("it-IT")+" quote" : ""}</div></span>
         <span class="dx"><span class="v">${eur0(p.valore)}</span>${pill}${oggi}</span>
+        <span class="ms pf-vai" aria-hidden="true">chevron_right</span>
       </div>`;
     }).join("");
   }).join("") + `</div>`;
@@ -525,7 +527,7 @@ function mostraPaginaPort(){
   $("setbody").hidden = pagPort !== 0;
   $("portbody").hidden = pagPort !== 1;
   sicuro(aggiornaTesta);
-  if(pagPort === 0) caricaSettimana(); else caricaPortaLock();
+  if(pagPort === 0) caricaSettimana(); else caricaPortafoglio();
 }
 function vaiPagina(n){
   if(n === pagPort || n < 0 || n >= PAGINE_PORT.length) return;
@@ -541,7 +543,7 @@ const vedeSett = () => vista === "port" && pagPort === 0;
 
 function caricaSettimana(){
   if(setDati){ renderSettimana(false); return; }
-  if(!setStato) $("setbody").innerHTML = `<div class="skeleton" style="height:340px"></div>`;
+  if(!setStato) $("setbody").innerHTML = `<div class="skel" style="height:340px"></div>`;
   api("settimana", ["stato"]).then(r => {
     setStato = r;
     if(vedeSett() && !setDati) renderStatoSettimana();
@@ -797,68 +799,4 @@ function graficoSetSett(){
       scales:{x:{grid:{display:false}, border:{display:false}, ticks:{maxTicksLimit:6, maxRotation:0, padding:4}},
         y:{grid:grid(), border:{display:false}, position:"right", grace:"15%",
           ticks:{padding:6, maxTicksLimit:4, callback:v => v.toLocaleString("it-IT",{maximumFractionDigits:1}) + "%"}}}}});
-}
-
-/* ══════════ «Tutto il portafoglio»: una volta al giorno ══════════
-   La seconda pagina si apre una volta al giorno (il lucchetto è nel foglio,
-   Settimana.gs). Dopo l'apertura resta visibile qualche minuto, poi si
-   richiude fino a domani. I dati si caricano lo stesso in sottofondo,
-   ma si disegnano solo a pagina aperta. */
-let portSblocco = false, portScade = 0, portTimer = null;
-const portLibero = () => portSblocco && Date.now() < portScade;
-const vedePorta = () => vista === "port" && pagPort === 1;
-
-function caricaPortaLock(){
-  if(portLibero()){ caricaPortafoglio(); return; }
-  portSblocco = false;
-  $("portbody").innerHTML = `<div class="skeleton" style="height:300px"></div>`;
-  api("settimana", ["porta-stato"]).then(r => { if(vedePorta() && !portLibero()) renderPortaLock(r); },
-    err => { if(vedePorta()) $("portbody").innerHTML = erroreSettimana(err); });
-}
-
-function renderPortaLock(r){
-  if(!r || !r.porta){
-    $("portbody").innerHTML = erroreSettimana(new Error("Funzione sconosciuta: aggiorna Settimana.gs"));
-    return;
-  }
-  if(r.stato === "errore"){ $("portbody").innerHTML = erroreSettimana(r.errore); return; }
-  const domani = r.prossimo ? r.prossimo.testo : "domani";
-  let h;
-  if(r.stato === "pronto"){
-    h = `<div class="carta busta st-su">
-      <div class="busta-ic"><span class="ms f">visibility</span></div>
-      <h3>${r.riapri ? "Il portafoglio è ancora aperto" : "Il portafoglio di oggi"}</h3>
-      <p>${r.riapri
-        ? "Puoi rivederlo ancora per " + r.minutiRimasti + " minut" + (r.minutiRimasti === 1 ? "o" : "i") + ", poi si richiude fino a domani."
-        : "Posizioni, allocazione e andamento. Si apre una volta al giorno e resta aperto pochi minuti: guarda quello che ti serve."}</p>
-      <button class="cta rip" id="portApri"><span class="ms">lock_open</span><span>${r.riapri ? "Rivedi il portafoglio" : "Apri il portafoglio"}</span></button>
-      ${r.riapri ? `` : `<div class="bst-avv"><span class="ms">lock_clock</span>dopo si riapre ${esc(domani)}</div>`}</div>`;
-  } else {
-    h = `<div class="carta busta st-su">
-      <div class="busta-ic spento"><span class="ms">visibility_off</span></div>
-      <h3>Per oggi l'hai già visto</h3>
-      <p>L'hai aperto ${esc(r.aperto || "oggi")}. Si riapre</p>
-      <div class="quando">${esc(domani)}</div>
-      <div class="tra">il riepilogo della settimana resta sulla pagina accanto</div></div>`;
-  }
-  $("portbody").innerHTML = h;
-  if($("portApri")) $("portApri").onclick = apriPorta;
-}
-
-function apriPorta(){
-  const b = $("portApri"); if(!b) return;
-  b.disabled = true; b.querySelector("span:last-child").textContent = "Apro…";
-  api("settimana", ["porta-apri"]).then(r => {
-    if(!r || !r.porta){ renderPortaLock(r); return; }
-    if(r.stato !== "aperto"){ if(vedePorta()) renderPortaLock(r); return; }
-    const min = r.minutiRimasti || 15;
-    portSblocco = true; portScade = Date.now() + min * 60000;
-    clearTimeout(portTimer);
-    portTimer = setTimeout(() => { portSblocco = false; if(vedePorta()) caricaPortaLock(); }, min * 60000 + 500);
-    if(port) renderPortafoglio(); else caricaPortafoglio();
-    toast("Aperto per " + min + " minuti");
-  }, err => {
-    b.disabled = false; b.querySelector("span:last-child").textContent = "Apri il portafoglio";
-    toast(String(err.message || err), true);
-  });
 }
