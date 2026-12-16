@@ -8,7 +8,7 @@ function aggiornaTesta(){
     add:  ["Oggi", oggiLungo],
     sum:  [MESI[m-1] + (a !== n.getFullYear() ? " " + a : ""), "Riepilogo del mese"],
     year: [annoSel ? String(annoSel) : "Anno", "Spese per anno"],
-    port: pagPort === 0 ? ["Portafoglio", setDati ? "Riepilogo del weekend" : "Riepilogo: sabato e domenica"]
+    port: pagPort === PG_SETT ? ["Portafoglio", setDati ? "Riepilogo del weekend" : "Riepilogo: sabato e domenica"]
         : ["Portafoglio", port && port.aggiornato ? "aggiornato alle " + (String(port.aggiornato).split(" ")[1] || port.aggiornato) : "Investimenti"],
     buy:  typeof modoOp === "undefined" || modoOp === "compra" ? ["Acquisto", "Registra titoli comprati"]
         : modoOp === "vendi" ? ["Vendita", "Registra titoli venduti"] : ["Dividendo", "Registra un dividendo incassato"]

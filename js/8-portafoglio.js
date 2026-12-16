@@ -14,7 +14,7 @@ const giorniFra = (a, b) => (Date.UTC(+b.slice(0,4), +b.slice(5,7)-1, +b.slice(8
                              Date.UTC(+a.slice(0,4), +a.slice(5,7)-1, +a.slice(8,10))) / 86400000;
 
 function caricaPortafoglio(forza, sottofondo){
-  const vede = () => vista === "port" && pagPort === 1;
+  const vede = () => vista === "port" && pagPort === PG_PORT;
   if(port && !forza){ if(!sottofondo && vede()) renderPortafoglio(); if(!vecchi.port) return; }
   // con dati già a schermo gira solo l'icona di aggiornamento
   if(!sottofondo){
@@ -515,8 +515,9 @@ function renderPortafoglio(){
    aprire: solo sabato e domenica, una volta per weekend. Qui si chiede lo
    «stato» (non consuma niente) e si apre solo toccando il pulsante.
    Una volta aperto, il riepilogo resta in memoria finché l'app è aperta. */
-let pagPort = 0, setStato = null, setDati = null, setMin = 0, chSetPasso = null, chSetSett = null;
-const PAGINE_PORT = ["La settimana", "Tutto il portafoglio"];
+const PG_PORT = 0, PG_SETT = 1;
+let pagPort = PG_PORT, setStato = null, setDati = null, setMin = 0, chSetPasso = null, chSetSett = null;
+const PAGINE_PORT = ["Tutto il portafoglio", "La settimana"];
 const GIORNI1 = ["L","M","M","G","V","S","D"];
 
 function mostraPaginaPort(){
@@ -524,10 +525,10 @@ function mostraPaginaPort(){
   [...$("pgDots").children].forEach((d,i) => d.classList.toggle("on", i===pagPort));
   $("pgPrima").disabled = pagPort === 0;
   $("pgDopo").disabled = pagPort === PAGINE_PORT.length - 1;
-  $("setbody").hidden = pagPort !== 0;
-  $("portbody").hidden = pagPort !== 1;
+  $("setbody").hidden = pagPort !== PG_SETT;
+  $("portbody").hidden = pagPort !== PG_PORT;
   sicuro(aggiornaTesta);
-  if(pagPort === 0) caricaSettimana(); else caricaPortafoglio();
+  if(pagPort === PG_SETT) caricaSettimana(); else caricaPortafoglio();
 }
 function vaiPagina(n){
   if(n === pagPort || n < 0 || n >= PAGINE_PORT.length) return;
@@ -539,7 +540,7 @@ function vaiPagina(n){
 $("pgPrima").onclick = () => vaiPagina(pagPort - 1);
 $("pgDopo").onclick = () => vaiPagina(pagPort + 1);
 
-const vedeSett = () => vista === "port" && pagPort === 0;
+const vedeSett = () => vista === "port" && pagPort === PG_SETT;
 
 function caricaSettimana(){
   if(setDati){ renderSettimana(false); return; }
