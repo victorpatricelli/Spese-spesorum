@@ -39,36 +39,46 @@ function analisiTitolo(t){
     let r = null, g = null;
     if(tenuto && x.pe > 0 && pr.pe > 0){ r = x.pe / pr.pe - 1; g = pr.q * (x.pe - pr.pe); }
     else if(tenuto && pr.v > 0 && x.q != null && x.q === pr.q){ r = x.v / pr.v - 1; g = x.v - pr.v; }
-    return { m:x.m, v:x.v, q:x.q, pe:x.pe, r:r, g:g, div:divMese[x.m] || 0, base: tenuto ? pr.v : 0 };
+    const acq = pr && x.q != null && pr.q != null && x.pe > 0 ? (x.q - pr.q) * x.pe : 0;
+    return { m:x.m, v:x.v, q:x.q, pe:x.pe, r:r, g:g, div:divMese[x.m] || 0, base: tenuto ? pr.v : 0, acq:acq };
   });
+
+  const inizioStorico = (tit && tit.titoli || []).reduce((m, x) => x.mesi && x.mesi[0] && x.mesi[0].m < m ? x.mesi[0].m : m, "9999");
+  const aperto = righe.length && righe[0].q > 0 && righe[0].m > inizioStorico;
+  const crescente = righe.every((x, i) => i === 0 || x.q == null || righe[i-1].q == null || x.q >= righe[i-1].q - 1e-9);
+  let resto = 0;
+  if(aperto && crescente && isFinite(t.latente)){
+    resto = t.latente - righe.reduce((s, x) => s + (x.g || 0), 0);
+    righe[0].g = resto; righe[0].apertura = true;
+  }
 
   const anni = {};
   righe.forEach((x, i) => {
-    if(i === 0) return;
+    if(i === 0 && !x.apertura) return;
     const a = x.m.slice(0,4);
-    const A = anni[a] || (anni[a] = { anno:a, prod:1, n:0, g:0, div:0, cap:0, nCap:0, primo:null, ultimo:null });
-    if(x.r != null){ A.prod *= 1 + x.r; A.n++; A.g += x.g; }
-    if(x.base > 0){ A.cap += x.base; A.nCap++; if(!A.primo) A.primo = x.m; }
-    A.ultimo = x.m;
+    const A = anni[a] || (anni[a] = { anno:a, g:0, div:0, cap:0, nCap:0, primo:null });
+    let cap = x.base + 0.5 * Math.max(0, x.acq);
+    if(x.apertura) cap = 0.5 * Math.max(0, x.v - resto);
+    if(x.g != null) A.g += x.g;
+    if(cap > 0){ A.cap += cap; A.nCap++; if(!A.primo) A.primo = x.m; }
   });
   (t.div || []).forEach(d => { const A = anni[d.d.slice(0,4)]; if(A) A.div += d.n; });
-  const listaAnni = Object.values(anni).filter(A => A.n > 0).map(A => {
-    const capMedio = A.nCap ? A.cap / A.nCap : 0;
-    const prezzo = A.prod - 1, resa = capMedio > 0 ? A.div / capMedio : 0;
-    return { anno:A.anno, prezzo:prezzo, div:A.div, resa:resa, totale:prezzo + resa, eur:A.g + A.div,
-             mesi:A.n, da:A.primo, a:A.ultimo };
+  const listaAnni = Object.values(anni).filter(A => A.nCap > 0).map(A => {
+    const capMedio = A.cap / A.nCap;
+    const prezzo = A.g / capMedio, resa = A.div / capMedio;
+    return { anno:A.anno, prezzo:prezzo, div:A.div, resa:resa, totale:prezzo + resa, eur:A.g + A.div, da:A.primo };
   }).sort((x,y) => y.anno.localeCompare(x.anno));
 
-  return { righe:righe, anni:listaAnni, annuo:xirrTitolo(t, righe) };
+  return { righe:righe, anni:listaAnni, annuo:xirrTitolo(t, righe, aperto ? resto : 0) };
 }
 
 /* rendimento annuo «da quando c'è lo storico», con acquisti e dividendi alle loro date */
-function xirrTitolo(t, righe){
+function xirrTitolo(t, righe, resto){
   const i0 = righe.findIndex(x => x.q > 0);
   if(i0 < 0) return null;
   const flussi = [];
   const ini = righe[i0];
-  flussi.push([mFine(ini.m), -ini.v]);
+  flussi.push([mFine(ini.m), -(ini.v - (resto || 0))]);
   for(let i = i0 + 1; i < righe.length; i++){
     const x = righe[i], pr = righe[i-1];
     if(x.q == null || pr.q == null || !(x.pe > 0)) continue;
@@ -82,7 +92,7 @@ function xirrTitolo(t, righe){
   const oggi = new Date(); const fine = new Date(Date.UTC(oggi.getFullYear(), oggi.getMonth(), oggi.getDate()));
   flussi.push([fine, t.valore]);
   const giorni = (fine - flussi[0][0]) / 864e5;
-  if(giorni < 330 || !(ini.v > 0)) return null;
+  if(giorni < 330 || !(ini.v - (resto || 0) > 0)) return null;
   const t0 = flussi[0][0];
   const vpn = r => flussi.reduce((s, f) => s + f[1] / Math.pow(1 + r, (f[0] - t0) / 864e5 / 365), 0);
   let lo = -0.95, hi = 5, flo = vpn(lo), fhi = vpn(hi);
