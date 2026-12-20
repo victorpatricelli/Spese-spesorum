@@ -1529,3 +1529,8 @@ body.tsh-aperto{overflow:hidden}
 .sc-dmese-t b{font-size:15px;font-weight:600}
 .sc-dmese-t span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--good)}
 .sc-dmese .tit-r + .tit-r{border-top-color:var(--rule-2)}
+.sc-bardiv{height:142px;padding-top:22px}
+.sc-bardiv > div{position:relative}
+.sc-somma{position:absolute;left:50%;transform:translateX(-50%);font-size:10.5px;line-height:13px;font-weight:600;color:var(--ink-3);
+  font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap;pointer-events:none;animation:entra .4s var(--ease-emph) both}
+.sc-bardiv > div.sel .sc-somma{color:var(--ink);font-weight:700;font-size:11.5px}

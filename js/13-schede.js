@@ -539,8 +539,9 @@ function renderDividendi(box){
     const ult = mesi.slice().reverse().find(x => x.tot > 0); schDivMese = ult ? ult.k : K;
   }
   const max = Math.max(0.01, ...mesi.map(x => x.tot), tot12 / 12);
-  const barre = `<div class="sc-bar sc-bardiv">${tot12 ? `<span class="sc-media" style="bottom:${(tot12/12/max*100).toFixed(1)}%"></span>` : ""}${mesi.map((x, i) =>
+  const barre = `<div class="sc-bar sc-bardiv">${tot12 ? `<span class="sc-media" style="bottom:${(tot12/12/max*120).toFixed(1)}px"></span>` : ""}${mesi.map((x, i) =>
     `<div data-dm="${x.k}" class="${x.k === schDivMese ? "sel" : ""}" role="button" tabindex="0" aria-label="${nomeMeseK(x.k, true)} ${eur(x.tot)}">
+      ${x.tot ? `<b class="sc-somma" style="bottom:calc(${Math.max(3, x.tot/max*100).toFixed(1)}% + 5px);animation-delay:${300 + i*25}ms">${x.tot >= 10 ? Math.round(x.tot) : x.tot.toFixed(1).replace(".", ",")}</b>` : ""}
       <span class="sc-pila" style="height:${x.tot ? Math.max(3, x.tot/max*100).toFixed(1) : 0}%;animation-delay:${i*25}ms">${x.pezzi.slice().reverse().map(p =>
         `<i style="flex:${p.v} 1 0;background:${colDiv(p.nome)}"></i>`).join("")}</span></div>`).join("")}</div>
     <div class="sc-barl">${mesi.map(x => `<span class="${x.k === schDivMese ? "on" : ""}">${MESI3[daK(x.k).m - 1].slice(0,1).toUpperCase()}</span>`).join("")}</div>`;
