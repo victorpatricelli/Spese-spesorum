@@ -1,6 +1,6 @@
 /* ══════════ ANNO ══════════ */
 function ricalcola(){
-  invalida("year", "sum");
+  invalida("year", "sum", "flussi");
   $("yearbody").innerHTML = `<div class="vuoto">Ricalcolo dal foglio…</div>`;
   google.script.run
     .withSuccessHandler(() => caricaAnni())
@@ -10,6 +10,7 @@ function ricalcola(){
 
 function caricaAnni(sottofondo){
   const vede = () => vista === "year";
+  sicuro(caricaFlussi);
   if(stat){ if(!sottofondo) renderAnni(); if(!vecchi.year) return; }
   if(!sottofondo && !stat) $("yearbody").innerHTML = `<div class="skel" style="height:190px"></div><div class="skel" style="height:240px"></div>`;
   const p = prendi("year", "statisticheAnnuali");
@@ -70,6 +71,7 @@ function renderAnni(){
     <div class="inch-righe" style="margin-top:4px"><span>media <b>${eur0(a.media)}</b> al mese</span>
       <span>${corrente ? `proiezione <b>${eur0(proiez)}</b>` : `più caro <b>${a.mensili[piuCaro] ? MESI[piuCaro].toLowerCase() : "—"}</b>`}</span></div>
     <div class="inch-nota">${notaConfr}${notaBudget}</div></div>`;
+  if(flussiAnno !== annoSel){ flussiAnno = annoSel; nodoSel = null; }
 
   // categorie con la variazione sull'anno prima
   const mappaPrec = {};
@@ -95,6 +97,9 @@ function renderAnni(){
 
   $("yearbody").innerHTML = `<div class="seg hl-on tabmesi" id="anniSeg">${seg}</div>${hero}
     <section class="sez"><div class="carta">
+      <div class="carta-t"><b>Entrate e uscite</b><span>tocca un flusso</span></div>
+      <div id="flussiBox"></div></div></section>
+    <section class="sez"><div class="carta">
       <div class="carta-t"><b>Mese per mese</b><span>tocca una barra</span></div>
       <div id="barreBox">${barreMesi(a)}</div>${piedi}</div></section>
 
@@ -112,6 +117,7 @@ function renderAnni(){
         <th>Anno</th><th>Totale</th><th>Media</th><th>Picco</th><th>Voci</th>
       </tr></thead><tbody>${righe}</tbody></table></div></section>`;
   sicuro(aggiornaTesta);
+  sicuro(disegnaFlussi);
 
   if(!window.Chart){
     $("yearbody").insertAdjacentHTML("beforeend",
@@ -144,6 +150,13 @@ function renderAnni(){
     `<span><i class="lin" style="border-top-color:${d.borderColor};border-top-style:${d.borderDash.length?"dashed":"solid"}"></i>${d.label}</span>`).join("");
 }
 $("yearbody").addEventListener("click", e => {
+  const fl = e.target.closest("[data-flu]");
+  if(fl){                                    // Sankey: tocca un nodo o un flusso
+    vibra("tap");
+    nodoSel = nodoSel === fl.dataset.flu ? null : fl.dataset.flu;
+    disegnaFlussi();
+    return;
+  }
   const ap = e.target.closest("[data-apri]");
   if(ap){                                    // «Apri ottobre»: riepilogo di quel mese
     vibra("tap");
@@ -165,3 +178,133 @@ $("yearbody").addEventListener("click", e => {
     if(a) $("barreBox").innerHTML = barreMesi(a);
   }
 });
+
+/* ══════════ ENTRATE E USCITE (Sankey) ══════════
+   A sinistra da dove arrivano i soldi (scheda «Income» del foglio, tramite
+   flussi() in Flussi.gs), al centro il totale, a destra dove vanno: le categorie
+   di spesa dell'anno (le stesse di sotto) e quello che resta, cioè il risparmio.
+   Se in un anno si spende più di quanto entra, a sinistra compare «Dal patrimonio». */
+let flussiDati = null, flussiErr = null, flussiAnno = null, nodoSel = null;
+function caricaFlussi(){
+  if(flussiDati === null){ const r = datiRicordati("flussi"); if(r && r.d) flussiDati = r.d; }
+  if(inVolo.flussi) return;
+  const p = prendi("flussi", "flussi");
+  const ridisegna = () => { if(vista === "year" && stat && $("flussiBox")) sicuro(disegnaFlussi); };
+  p.then(d => { if(!valida("flussi", p)) return; flussiDati = d; flussiErr = null; ridisegna(); },
+         e => { if(!valida("flussi", p)) return; flussiErr = (e && e.message) || String(e); ridisegna(); });
+}
+
+function nodiFlussi(a, f){
+  // sinistra: le entrate; le voci minuscole (sotto il 2%) finiscono in «Altre entrate»
+  const E = f.totale, S = a.totale;
+  let sx = [], piccole = 0;
+  f.voci.forEach(v => { if(v.valore >= E * 0.02 || f.voci.length <= 4) sx.push({nome:v.nome, v:v.valore, tipo:"in"}); else piccole += v.valore; });
+  if(piccole > 0) sx.push({nome:"Altre entrate", v:piccole, tipo:"in"});
+  if(S > E) sx.push({nome:"Dal patrimonio", v:S - E, tipo:"deficit"});
+  // destra: le prime 6 categorie, le altre in «Altro», poi il risparmio
+  const cats = a.categorie.filter(c => c.valore > 0);
+  let dx = cats.slice(0, 6).map(c => ({nome:c.nome, v:c.valore, tipo:"cat"}));
+  const resto = cats.slice(6).reduce((t, c) => t + c.valore, 0);
+  if(resto > 0) dx.push({nome:"Altro", v:resto, tipo:"cat"});
+  if(E > S) dx.push({nome:"Risparmio", v:E - S, tipo:"risp"});
+  return {sx, dx, E, S, T: Math.max(E, S)};
+}
+
+function disegnaFlussi(){
+  const box = $("flussiBox");
+  if(!box || !stat) return;
+  const a = stat.anni.find(x => x.anno === annoSel);
+  const f = flussiDati && flussiDati.anni && flussiDati.anni[annoSel];
+  if(!a) return;
+  if(!f || !f.totale){
+    const manca = flussiErr && /sconosciuta/i.test(flussiErr);
+    box.innerHTML = `<div class="vuoto" style="padding:18px 4px">${
+      manca ? "Per vedere le entrate aggiungi il file <b>Flussi.gs</b> all'Apps Script e pubblica una nuova versione."
+      : flussiErr ? esc(flussiErr)
+      : !flussiDati ? "Carico le entrate dalla scheda «Income»…"
+      : `Nessuna entrata del ${a.anno} nella scheda «Income».`}</div>`;
+    return;
+  }
+
+  const {sx, dx, E, S, T} = nodiFlussi(a, f);
+  const W = Math.max(300, Math.round(box.clientWidth || 340));
+  const LW = Math.round(W * 0.27), NW = 9, G = 6, LH = 30;  // spazio etichette, larghezza nodi, distanza, riga etichetta
+  const k = 300 / T;                                       // px per euro: il totale è alto 300 px
+  const xL = LW, xC = Math.round(W / 2 - NW / 2), xR = W - LW - NW;
+
+  const colore = d => d.tipo === "risp" ? P.bene : d.tipo === "deficit" ? P.male
+                    : d.tipo === "in" ? P.primario : col(d.nome);
+  // ogni nodo ha uno spazio alto almeno quanto la sua etichetta, così il nome
+  // resta sempre accanto alla sua barra; le colonne poi si centrano in verticale
+  const spazio = d => Math.max(d.v * k, LH);
+  const altCol = arr => arr.reduce((t, d) => t + spazio(d), 0) + (arr.length - 1) * G;
+  const H = Math.ceil(Math.max(altCol(sx), altCol(dx), T * k));
+  const impila = arr => {
+    let y = (H - altCol(arr)) / 2;
+    arr.forEach(d => { d.h = Math.max(1.5, d.v * k); d.y = y + (spazio(d) - d.v * k) / 2; d.ly = y + spazio(d) / 2 - LH / 2; y += spazio(d) + G; });
+  };
+  impila(sx); impila(dx);
+  const cH = T * k, cY = (H - cH) / 2;
+
+  const banda = (x0, a0, b0, x1, a1, b1) => {
+    const m = (x0 + x1) / 2;
+    return `M${x0},${a0}C${m},${a0} ${m},${a1} ${x1},${a1}L${x1},${b1}C${m},${b1} ${m},${b0} ${x0},${b0}Z`;
+  };
+  const acceso = d => !nodoSel || nodoSel === d.nome;
+  let links = "", nodi = "", yc = cY;
+  sx.forEach(d => {
+    const h = d.v * k;
+    links += `<path data-flu="${esc(d.nome)}" d="${banda(xL + NW, d.y, d.y + h, xC, yc, yc + h)}" fill="${colore(d)}" opacity="${acceso(d) ? .32 : .08}"/>`;
+    yc += h;
+  });
+  yc = cY;
+  dx.forEach(d => {
+    const h = d.v * k;
+    links += `<path data-flu="${esc(d.nome)}" d="${banda(xC + NW, yc, yc + h, xR, d.y, d.y + h)}" fill="${colore(d)}" opacity="${acceso(d) ? .32 : .08}"/>`;
+    yc += h;
+  });
+  [...sx.map(d => [d, xL]), ...dx.map(d => [d, xR])].forEach(([d, x]) => {
+    nodi += `<rect data-flu="${esc(d.nome)}" x="${x}" y="${d.y}" width="${NW}" height="${d.h}" rx="2.5" fill="${colore(d)}" opacity="${acceso(d) ? 1 : .35}"/>`;
+  });
+  nodi += `<rect x="${xC}" y="${cY}" width="${NW}" height="${cH}" rx="2.5" fill="${P.testo}"/>`;
+
+  // etichette: accanto al nodo, nello spazio che gli è riservato
+  const etichette = (arr, x, ancora) => {
+    const pos = arr.map(d => ({d, y: d.ly}));
+    return pos.map(({d, y}) => {
+      const base = d.tipo === "cat" || d.tipo === "risp" ? E : T;
+      const q = base ? d.v / base * 100 : 0, pct = q > 0 && q < 1 ? "<1" : Math.round(q);
+      const nome = d.nome.length > 14 ? d.nome.slice(0, 13) + "…" : d.nome;
+      const op = acceso(d) ? 1 : .45;
+      return `<g data-flu="${esc(d.nome)}" opacity="${op}" style="cursor:pointer">
+        <rect x="${ancora === "end" ? x - LW + 2 : x}" y="${y}" width="${LW - 4}" height="${LH}" fill="transparent"/>
+        <text x="${x}" y="${y + 12}" text-anchor="${ancora}" font-size="12.5" font-weight="600" fill="${d.tipo === "risp" ? P.bene : P.testo}">${esc(nome)}</text>
+        <text x="${x}" y="${y + 25}" text-anchor="${ancora}" font-size="11" fill="${P.testo3}">${eur0(d.v)} · ${pct}%</text></g>`;
+    }).join("");
+  };
+  const testi = etichette(sx, xL - 6, "end") + etichette(dx, xR + NW + 6, "start");
+
+  const risp = E - S, tasso = E ? risp / E : 0;
+  const corrente = a.anno === stat.annoCorrente;
+  const cifra = (t, v, c) => `<div style="flex:1;min-width:0"><small style="display:block;font-size:12px;color:${P.testo3}">${t}</small>
+      <b style="font-size:16px;font-weight:700;white-space:nowrap;${c ? "color:" + c : ""}">${v}</b></div>`;
+  const sopra = `<div style="display:flex;gap:10px;margin:0 0 14px">${cifra("Entrate", eur0(E))}${cifra("Uscite", eur0(S))}${
+      cifra(risp >= 0 ? "Risparmio" : "Sotto di", eur0(Math.abs(risp)) + (risp >= 0 ? ` <small style="font-weight:500;font-size:12px">${Math.round(tasso*100)}%</small>` : ""), risp >= 0 ? P.bene : P.male)}</div>`;
+
+  let dett = "";
+  if(nodoSel){
+    const d = [...sx, ...dx].find(x => x.nome === nodoSel);
+    if(d){
+      const frase = d.tipo === "in" ? `${Math.round(d.v / E * 100)}% delle entrate · ${eur0(d.v / (corrente ? f.mesi || 12 : 12))}/mese`
+        : d.tipo === "deficit" ? "spese coperte con i risparmi degli anni prima"
+        : d.tipo === "risp" ? `${Math.round(d.v / E * 100)}% di quello che è entrato è rimasto`
+        : `${Math.round(d.v / S * 100)}% delle uscite · ${Math.round(d.v / E * 100)}% delle entrate`;
+      dett = `<div class="piedi"><span><b>${esc(d.nome)}</b> · ${eur0(d.v)}</span><span>${frase}</span></div>`;
+    }
+  }
+  if(!dett) dett = `<div class="piedi"><span>Entrate dalla scheda «Income»${corrente ? " fino a " + MESI[(f.mesi || stat.meseCorrente) - 1].toLowerCase() : ""}</span></div>`;
+
+  box.innerHTML = `${sopra}<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img"
+      aria-label="Entrate ${eur0(E)}, uscite ${eur0(S)} nel ${a.anno}" style="display:block;overflow:visible;font-family:inherit">
+      ${links}${nodi}${testi}</svg>${dett}`;
+}
