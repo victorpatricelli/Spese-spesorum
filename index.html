@@ -55,7 +55,10 @@
       <div class="t-sopra"><span class="rete" id="netDot" title="Online"></span><span id="tsopra">—</span></div>
       <div class="t-tit" id="ptitle">Oggi</div>
     </div>
-    <button type="button" class="ico-btn rip" id="brand" aria-label="Impostazioni"><span class="ms">tune</span></button>
+    <div class="t-dx">
+      <button type="button" class="ico-btn rip ai-btn" id="aiBtn" aria-label="Chiedi all'assistente"><span class="ms f">auto_awesome</span></button>
+      <button type="button" class="ico-btn rip" id="brand" aria-label="Impostazioni"><span class="ms">tune</span></button>
+    </div>
   </header>
 
   <!-- ═════════ AGGIUNGI ═════════ -->
@@ -317,6 +320,19 @@
   <div id="titBody"></div>
 </div></div>
 
+<div class="tsh ai-sh" id="aiSh" aria-hidden="true"><div class="tsh-in" role="dialog" aria-modal="true" aria-labelledby="aiTit">
+  <div class="tsh-t"><span class="foglio-man" aria-hidden="true"></span>
+    <span class="qd ai-av"><span class="ms f">auto_awesome</span></span>
+    <div class="tsh-n"><b id="aiTit">Chiedi</b><small>Gemini · le modifiche le confermi tu</small></div>
+    <button type="button" class="ico-btn rip" id="aiNuova" aria-label="Nuova conversazione"><span class="ms">edit_square</span></button>
+    <button type="button" class="ico-btn rip" id="aiX" aria-label="Chiudi"><span class="ms">close</span></button></div>
+  <div id="aiChat" aria-live="polite"></div>
+  <form class="ai-in" id="aiForm" autocomplete="off">
+    <textarea id="aiTesto" rows="1" placeholder="Chiedi o registra una spesa…" enterkeyhint="send"></textarea>
+    <button type="submit" class="ai-invia rip" id="aiInvia" aria-label="Invia"><span class="ms f">arrow_upward</span></button>
+  </form>
+</div></div>
+
 <div class="tsh" id="schSh" aria-hidden="true"><div class="tsh-in" role="dialog" aria-modal="true" aria-labelledby="schNome">
   <div class="tsh-t"><span class="foglio-man" aria-hidden="true"></span>
     <button type="button" class="ico-btn rip" id="schIndietro" aria-label="Indietro" hidden><span class="ms">arrow_back</span></button>
@@ -347,5 +363,6 @@
 <script src="js/12-titolo.js"></script>
 <script src="js/13-schede.js"></script>
 <script src="js/14-locale.js"></script>
+<script src="js/15-chiedi.js"></script>
 </body>
 </html>

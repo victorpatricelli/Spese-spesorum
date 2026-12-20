@@ -6,7 +6,7 @@
 const CHIAVE_CFG = "spese:cfg";
 let cfg = (() => { try { return JSON.parse(localStorage.getItem(CHIAVE_CFG)) || {}; } catch(e){ return {}; } })();
 
-async function api(fn, args, prova){
+async function api(fn, args, prova, attesa){
   const c = prova || cfg;
   if(!c.url || !c.pin){
     if(!prova) apriImpostazioni();
@@ -17,7 +17,7 @@ async function api(fn, args, prova){
   // Se nel frattempo il foglio l'aveva già scritta, il nuovo invio non crea doppioni:
   // lo script riconosce la spesa dal suo codice (idem) e restituisce l'esito di allora.
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const limite = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
+  const limite = ctrl ? setTimeout(() => ctrl.abort(), attesa || 20000) : null;
   let r;
   try{
     r = await fetch(c.url, { method:"POST", redirect:"follow",
@@ -26,7 +26,7 @@ async function api(fn, args, prova){
       signal: ctrl ? ctrl.signal : undefined });
   }catch(e){
     const err = new Error(e && e.name === "AbortError"
-      ? "Il foglio non ha risposto entro 20 secondi: riprovo da solo."
+      ? "Il foglio non ha risposto entro " + Math.round((attesa || 20000)/1000) + " secondi" + (attesa ? "." : ": riprovo da solo.")
       : navigator.onLine
         ? "Il foglio non risponde. Controlla l'URL e che l'accesso sia «Chiunque»."
         : "Sei offline.");
