@@ -523,10 +523,41 @@ function renderDividendi(box){
       <span class="pill neu"><span class="ms">calendar_month</span>${eur(tot12 / 12)} al mese</span></div>
     ${kvHtml([["Da sempre", eur0(totale)], ["Rendita sul portafoglio", valore ? (tot12 / valore * 100).toFixed(2).replace(".", ",") + "%" : "—"]])}</div>`;
 
-  const serie = []; for(let k = K - 11; k <= K; k++) serie.push(D.filter(x => x.k === k).reduce((t, x) => t + x.n, 0));
-  const graf = `<section class="sez"><div class="sez-t"><b>Mese per mese</b><span>ultimi 12 mesi</span></div><div class="carta">
-      ${barreHtml(serie, serie.map((_, i) => MESI3[daK(K - 11 + i).m - 1].slice(0,1).toUpperCase()), 11, "var(--good)", tot12 / 12)}
-      <div class="leg"><span><i class="lin" style="border-top-color:var(--ink-3);border-top-style:dashed"></i>media ${eur(tot12/12)}</span></div>
+  // un colore per titolo: i più generosi degli ultimi 12 mesi prendono i colori, gli altri il grigio
+  const ordine = {};
+  D.filter(x => x.k > K - 12).forEach(x => ordine[x.nome] = (ordine[x.nome] || 0) + x.n);
+  const nomi12 = Object.keys(ordine).sort((x, y) => ordine[y] - ordine[x]);
+  const colDiv = n => { const i = nomi12.indexOf(n); return i >= 0 && i < DIV_COLORI.length ? DIV_COLORI[i] : "var(--c-altro)"; };
+  const mesi = [];
+  for(let k = K - 11; k <= K; k++){
+    const per = {};
+    D.filter(x => x.k === k).forEach(x => per[x.nome] = (per[x.nome] || 0) + x.n);
+    const pezzi = Object.keys(per).map(n => ({ nome:n, v:per[n] })).sort((x, y) => nomi12.indexOf(x.nome) - nomi12.indexOf(y.nome));
+    mesi.push({ k:k, tot:pezzi.reduce((t, x) => t + x.v, 0), pezzi:pezzi });
+  }
+  if(schDivMese == null || !mesi.some(x => x.k === schDivMese)){
+    const ult = mesi.slice().reverse().find(x => x.tot > 0); schDivMese = ult ? ult.k : K;
+  }
+  const max = Math.max(0.01, ...mesi.map(x => x.tot), tot12 / 12);
+  const barre = `<div class="sc-bar sc-bardiv">${tot12 ? `<span class="sc-media" style="bottom:${(tot12/12/max*100).toFixed(1)}%"></span>` : ""}${mesi.map((x, i) =>
+    `<div data-dm="${x.k}" class="${x.k === schDivMese ? "sel" : ""}" role="button" tabindex="0" aria-label="${nomeMeseK(x.k, true)} ${eur(x.tot)}">
+      <span class="sc-pila" style="height:${x.tot ? Math.max(3, x.tot/max*100).toFixed(1) : 0}%;animation-delay:${i*25}ms">${x.pezzi.slice().reverse().map(p =>
+        `<i style="flex:${p.v} 1 0;background:${colDiv(p.nome)}"></i>`).join("")}</span></div>`).join("")}</div>
+    <div class="sc-barl">${mesi.map(x => `<span class="${x.k === schDivMese ? "on" : ""}">${MESI3[daK(x.k).m - 1].slice(0,1).toUpperCase()}</span>`).join("")}</div>`;
+  const sel = mesi.find(x => x.k === schDivMese);
+  const dettMese = sel ? `<div class="sc-dmese">
+      <div class="sc-dmese-t"><b>${nomeMeseK(sel.k, true).replace(/^./, c => c.toUpperCase())}</b><span>${sel.tot ? eur(sel.tot) : "nessun dividendo"}</span></div>
+      ${sel.pezzi.slice().sort((x, y) => y.v - x.v).map(p => {
+        const inc = D.filter(x => x.k === sel.k && x.nome === p.nome);
+        return `<div class="tit-r"><i class="pf-dot" style="background:${colDiv(p.nome)}"></i>
+          <span class="nm"><b class="sc-voce">${esc(p.nome)}</b> · ${inc.map(x => +x.d.slice(8,10)).join(", ")} ${MESI3[daK(sel.k).m - 1]}</span>
+          <span class="vl">${eur(p.v)}</span><span class="pc">${sel.tot ? Math.round(p.v / sel.tot * 100) : 0}%</span></div>`; }).join("")}</div>` : "";
+  const graf = `<section class="sez"><div class="sez-t"><b>Mese per mese</b><span>tocca un mese</span></div><div class="carta">
+      ${barre}
+      <div class="leg">${nomi12.slice(0, DIV_COLORI.length).map(n => `<span><i style="background:${colDiv(n)}"></i>${esc(n)}</span>`).join("")}${
+        nomi12.length > DIV_COLORI.length ? `<span><i style="background:var(--c-altro)"></i>altri</span>` : ""}
+        <span><i class="lin" style="border-top-color:var(--ink-3);border-top-style:dashed"></i>media ${eur(tot12/12)}</span></div>
+      ${dettMese}
       <div class="tit-dvanni" style="margin-top:12px">${[...new Set(D.map(x => x.d.slice(0,4)))].sort().reverse().map(a =>
         `<span><small>${a}</small>${eur(D.filter(x => x.d.slice(0,4) === a).reduce((t, x) => t + x.n, 0))}</span>`).join("")}</div></div></section>`;
 
@@ -544,7 +575,7 @@ function renderDividendi(box){
       return `<div class="crow${pos ? " apri" : ""}" ${pos ? `data-sc="tit|${esc(p.nome)}" role="button" tabindex="0"` : ""}>
         ${avatar(pos || { nome:p.nome, ticker:"", tipo:/etf|msci|world|europe|emerging|s&p/i.test(p.nome) ? "ETF" : "" }).replace('class="pf-av', 'class="pf-av sm')}
         <div class="nm"><b>${esc(p.nome)}</b><small>${pos ? p.n + " incass" + (p.n === 1 ? "o" : "i") + " · ultimo " + dataCorta(p.ult.d) : "venduto · ultimo " + dataLunga(p.ult.d)}</small>
-          <div class="trk"><i style="width:${(p.t12/maxT*100).toFixed(1)}%;background:var(--good)"></i></div></div>
+          <div class="trk"><i style="width:${(p.t12/maxT*100).toFixed(1)}%;background:${colDiv(p.nome)}"></i></div></div>
         <div class="vl"><b>${eur(p.t12)}</b><small>${eur0(p.tot)} in tutto</small></div></div>`; }).join("")}
     ${vecchi.length ? `<div class="crow"><span class="pf-av sm mono" style="background:var(--ink-3)">+${vecchi.length}</span>
       <div class="nm"><b>Venduti da più di un anno</b><small>${esc(vecchi.slice(0, 4).map(p => p.nome).join(", "))}${vecchi.length > 4 ? "…" : ""}</small></div>
@@ -578,8 +609,14 @@ function renderDividendi(box){
 
   box.innerHTML = hero + graf + attH + perH + lista;
   if($("scDivPiu")) $("scDivPiu").onclick = () => { schDivTutti = !schDivTutti; disegnaScheda(true); };
+  box.querySelectorAll("[data-dm]").forEach(el => {
+    const vai = () => { const k = Number(el.dataset.dm); if(k === schDivMese) return; vibra("tap"); schDivMese = k; disegnaScheda(true); };
+    el.onclick = vai;
+    el.onkeydown = ev => { if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); vai(); } };
+  });
 }
-let schDivTutti = false;
+let schDivTutti = false, schDivMese = null;
+const DIV_COLORI = ["#1B8A4B", "#4285F4", "#F29900", "#D93085", "#7B5CD6", "#00A3A3", "#E8603C", "#8D6E63"];
 
 
 /* ══════════ PAC ══════════

@@ -1518,3 +1518,14 @@ body.tsh-aperto{overflow:hidden}
 .sc-tessera b{font-size:15px;line-height:20px;font-weight:600}
 .sc-tessera small{font-size:12px;line-height:16px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .tit-anno .f.sc-f span:last-child{margin-left:0}
+/* dividendi: colonne divise per titolo, mese selezionabile */
+.sc-bardiv > div{cursor:pointer;border-radius:8px;padding:0 1px;transition:background .2s}
+.sc-bardiv > div.sel{background:var(--sheet-2)}
+.sc-pila{display:flex;flex-direction:column;width:100%;border-radius:6px 6px 3px 3px;overflow:hidden;gap:1px;transform-origin:bottom;animation:crescv .7s var(--ease-emph) both}
+.sc-pila i{display:block;min-height:2px}
+.sc-bardiv > div:not(.sel) .sc-pila{opacity:.82}
+.sc-dmese{margin-top:14px;padding:12px 14px 4px;border-radius:18px;background:var(--sheet-2);animation:entra .3s var(--ease-emph) both}
+.sc-dmese-t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:2px}
+.sc-dmese-t b{font-size:15px;font-weight:600}
+.sc-dmese-t span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--good)}
+.sc-dmese .tit-r + .tit-r{border-top-color:var(--rule-2)}
