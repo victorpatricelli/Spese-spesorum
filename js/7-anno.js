@@ -43,7 +43,7 @@ function barreMesi(a){
     }).join("")}</div>
     <div class="mesi12">${MESI3.map((m,i) => `<span class="${i===sel?"on":""}">${m}</span>`).join("")}</div>
     ${a.mensili[sel] ? `<div class="apri-mese"><button type="button" class="btn tenue rip" data-apri="${sel}">
-      <span class="ms">calendar_month</span>Apri ${MESI[sel].toLowerCase()}${a.anno !== new Date().getFullYear() ? " " + a.anno : ""}<span class="ms">chevron_right</span></button></div>` : ""}`;
+      <span class="ms">calendar_month</span>Dettagli di ${MESI[sel].toLowerCase()}${a.anno !== new Date().getFullYear() ? " " + a.anno : ""}<span class="ms">chevron_right</span></button></div>` : ""}`;
 }
 function renderAnni(){
   const s = stat, anni = s.anni;
@@ -78,7 +78,7 @@ function renderAnni(){
   if(prec) prec.categorie.forEach(c => mappaPrec[c.nome] = c.valore);
   const catRighe = a.categorie.slice(0,10).map(c => {
     const p = mappaPrec[c.nome] || 0, d = p ? (c.valore/p - 1)*100 : null;
-    return `<div class="crow"><span class="qd" style="background:${col(c.nome)}"><span class="ms f">${ico(c.nome)}</span></span>
+    return `<div class="crow apri" data-catanno="${esc(c.nome)}" role="button" tabindex="0"><span class="qd" style="background:${col(c.nome)}"><span class="ms f">${ico(c.nome)}</span></span>
       <div class="nm"><b>${esc(c.nome)}</b><small>${a.totale ? Math.round(c.valore/a.totale*100) : 0}% dell'anno · ${eur0(c.valore / (corrente ? s.meseCorrente : 12))}/mese</small></div>
       <div class="vl"><b>${eur0(c.valore)}</b>${
         !prec ? "" : corrente

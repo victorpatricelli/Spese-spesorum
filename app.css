@@ -1455,3 +1455,66 @@ body.tsh-aperto{overflow:hidden}
 .tit-dvl .d{flex:1;color:var(--ink-2)}
 .tit-dvl b{font-weight:500;color:var(--good)}
 .tit-piu{display:block;margin:8px auto 0;height:40px}
+
+/* ═══════════ RIQUADRI (13-schede.js) ═══════════ */
+#schAv{display:flex}
+#schIndietro{margin-right:-4px}
+#schBody .sez{margin-top:18px}
+#schBody > .sez,#schBody > .inch,#schBody > .sc-az{animation:entra .38s var(--ease-emph) both}
+#schBody > :nth-child(2){animation-delay:50ms}#schBody > :nth-child(3){animation-delay:100ms}
+#schBody > :nth-child(4){animation-delay:150ms}#schBody > :nth-child(5){animation-delay:200ms}#schBody > :nth-child(6){animation-delay:250ms}
+#schBody .lista .riga{cursor:pointer}
+@media (hover:hover){#schBody .riga[data-sc]:hover{background:var(--sheet-2)}}
+.sc-nota-inch{display:flex;align-items:center;gap:8px;margin-top:14px;padding:10px 12px;border-radius:14px;background:var(--card-2);font-size:13px;line-height:18px;color:var(--card-text)}
+.sc-nota-inch .ms{font-size:18px;color:var(--card-text-2)}
+.sc-voce{font-weight:600;color:var(--ink)}
+
+/* barre dei 12 mesi */
+.sc-bar{position:relative;display:grid;grid-template-columns:repeat(12,1fr);gap:5px;align-items:end;height:120px}
+.sc-bar > div{height:100%;display:flex;align-items:flex-end}
+.sc-bar i{display:block;width:100%;border-radius:6px 6px 3px 3px;transform-origin:bottom;animation:crescv .7s var(--ease-emph) both}
+.sc-media{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed var(--ink-3);z-index:1;pointer-events:none}
+.sc-barl{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;margin-top:6px;text-align:center;font-size:11px;color:var(--ink-3)}
+.sc-barl .on{color:var(--ink);font-weight:700}
+
+/* azioni sulla spesa */
+.sc-az{display:flex;gap:8px;margin-top:14px}
+.sc-az .btn{flex:1;height:48px;border-radius:16px;padding:0 10px;justify-content:center;gap:6px}
+.sc-az .btn:disabled{opacity:.45}
+.sc-elimina{color:var(--bad)}
+.sc-mod .etich{margin-top:12px}
+.sc-mod .seg button{flex:1 0 auto}
+.sc-sel select{width:100%;height:52px;border-radius:16px;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);
+  font:inherit;font-size:16px;padding:0 14px 0 46px;appearance:none;-webkit-appearance:none}
+.sc-sel select:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.ms.gira{animation:gira .9s linear infinite}
+.sc-largo{width:100%;height:50px;margin-top:18px;justify-content:center}
+
+/* prossimi addebiti / dividendi in arrivo */
+.sc-pross{display:flex;align-items:center;gap:12px;padding:9px 0}
+.sc-pross + .sc-pross{border-top:1px solid var(--rule)}
+.sc-pross .nm{flex:1;min-width:0}
+.sc-pross .nm b{display:block;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-pross .nm small{display:block;font-size:12px;color:var(--ink-3)}
+.sc-pross .vl{font-size:15.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc-cal{width:44px;height:48px;border-radius:14px;background:var(--hl-s);color:var(--hl-t);display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 auto}
+.sc-cal small{font-size:10.5px;line-height:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.sc-cal b{font-size:18px;line-height:22px;font-weight:700;font-variant-numeric:tabular-nums}
+#schBody .riga .dx{text-align:right;flex:0 0 auto}
+#schBody .riga .dx .v{display:block}
+
+/* entrate e uscite del mese */
+.sc-ris{height:10px;border-radius:5px;background:var(--good-s);margin-top:14px;overflow:hidden}
+.sc-ris i{display:block;height:100%;background:var(--ink-2);border-radius:5px;transform-origin:left;animation:cresci .9s var(--ease-emph) both}
+.sc-ris-l{color:var(--ink-3)}
+
+/* tessere Dividendi e PAC nel Portafoglio */
+.sc-tessere{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.sc-tessera{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;border:none;border-radius:var(--r);background:var(--sheet);
+  color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}
+.sc-tessera:active{transform:scale(.98)}
+.sc-ti{width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.sc-ti .ms{font-size:21px}
+.sc-tessera b{font-size:15px;line-height:20px;font-weight:600}
+.sc-tessera small{font-size:12px;line-height:16px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tit-anno .f.sc-f span:last-child{margin-left:0}

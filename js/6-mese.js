@@ -355,12 +355,13 @@ function renderCategorie(){
       <div class="vl"><b>${eur0(c.valore)}</b>${b
         ? `<small class="${oltre?"bad":""}">${oltre ? "+" + eur0(c.valore-b) + " su " + eur0(b) : "di " + eur0(b)}</small>`
         : `<small>senza budget</small>`}</div>
-      <span class="ms giu" aria-hidden="true">expand_more</span></div>${sotto}`;
+      <span class="ms giu" aria-hidden="true">chevron_right</span></div>`;
   }).join("");
-  $("sumcat").innerHTML = `<div class="sez-t"><b>Categorie</b><span>tocca per le sottocategorie</span></div>` +
+  $("sumcat").innerHTML = `<div class="sez-t"><b>Categorie</b><span>tocca per i dettagli</span></div>` +
     (r.categorie.length ? `<div class="carta">${striscia(r.categorie)}<div style="margin-top:6px">${righe}</div>` +
       (r.senzaCategoria ? `<div class="cnota">${eur0(r.senzaCategoria)} sono nel totale ma non qui: la voce scelta non ha una categoria nella scheda «Categorie Spese».</div>` : "") +
-      `</div>` : `<div class="vuoto">Nessuna spesa con categoria in questo mese.</div>`);
+      `</div>` : `<div class="vuoto">Nessuna spesa con categoria in questo mese.</div>`) +
+    `<button type="button" class="vai-acq rip" id="vaiAbb" style="margin:14px 0 0"><span class="ms">subscriptions</span><span><b>Abbonamenti e casa</b><small>Quanto costano al mese e i prossimi addebiti</small></span><span class="ms">chevron_right</span></button>`;
 }
 function apriCategoria(nome){
   vibra("tap");
