@@ -128,6 +128,8 @@ document.addEventListener("keydown", e => { if(e.key === "Escape" && schPila.len
 
 /* tocchi dentro il riquadro: [data-sc="tipo|arg|arg"] */
 $("schBody").addEventListener("click", e => {
+  const bm = e.target.closest("[data-bm]");
+  if(bm){ const d = schPila[schPila.length-1], k = Number(bm.dataset.bm); if(d && d.selK !== k){ vibra("tap"); d.selK = k; disegnaScheda(true); } return; }
   const b = e.target.closest("[data-sc]"); if(!b) return;
   const p = b.dataset.sc.split("|");
   if(p[0] === "cat") apriSchedaCategoria(p[1], Number(p[2]), Number(p[3]));
@@ -136,7 +138,7 @@ $("schBody").addEventListener("click", e => {
   else if(p[0] === "tit") { const n = p.slice(1).join("|"); chiudiScheda(() => apriTitolo(n)); }
 });
 $("schBody").addEventListener("keydown", e => {
-  if((e.key === "Enter" || e.key === " ") && e.target.matches("[data-sc]")){ e.preventDefault(); e.target.click(); }
+  if((e.key === "Enter" || e.key === " ") && e.target.matches("[data-sc],[data-bm]")){ e.preventDefault(); e.target.click(); }
 });
 
 /* pezzi riutilizzati */
@@ -153,6 +155,29 @@ function barreHtml(valori, etichette, sel, colore, media){
   return `<div class="sc-bar">${media ? `<span class="sc-media" style="bottom:${(media/max*100).toFixed(1)}%"></span>` : ""}${valori.map((v, i) =>
     `<div title="${etichette[i]} · ${eur0(v)}"><i style="height:${v ? Math.max(3, v/max*100).toFixed(1) : 0}%;background:${i === sel ? colore : "var(--sheet-3)"};animation-delay:${i*25}ms"></i></div>`).join("")}</div>
     <div class="sc-barl">${etichette.map((t, i) => `<span class="${i === sel ? "on" : ""}">${t}</span>`).join("")}</div>`;
+}
+/* 12 colonne colorate e toccabili: sopra la somma del mese, sotto le spese del mese toccato.
+   Il mese scelto resta nel riquadro aperto (def.selK). nascondiSe: mese per cui il dettaglio c'è già più in basso. */
+function barreCliccabili(rr, K, colore, selBase, media, nascondiSe){
+  const def = schPila[schPila.length-1] || {};
+  if(def.selK == null || def.selK < K - 11 || def.selK > K) def.selK = selBase;
+  const sel = def.selK;
+  const mesi = []; for(let k = K - 11; k <= K; k++) mesi.push({ k:k, v:somma(rr.filter(e => e.k === k)) });
+  const max = Math.max(0.01, ...mesi.map(x => x.v), media || 0);
+  const lab = v => v >= 1000 ? (v/1000).toLocaleString("it-IT", { maximumFractionDigits:1 }) + "k" : v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace(".", ",");
+  const barre = `<div class="sc-bar sc-bardiv sc-barsp">${media ? `<span class="sc-media" style="bottom:${(media/max*120).toFixed(1)}px"></span>` : ""}${mesi.map((x, i) => {
+      const h = x.v > 0 ? Math.max(3, x.v/max*100).toFixed(1) : 0;
+      return `<div data-bm="${x.k}" class="${x.k === sel ? "sel" : ""}" role="button" tabindex="0" aria-label="${nomeMeseK(x.k, true)} ${eur(x.v)}">
+        ${x.v > 0 ? `<b class="sc-somma" style="bottom:calc(${h}% + 5px);animation-delay:${300 + i*25}ms">${lab(x.v)}</b>` : ""}
+        <span class="sc-pila" style="height:${h}%;animation-delay:${i*25}ms"><i style="flex:1 1 0;background:${colore}"></i></span></div>`; }).join("")}</div>
+    <div class="sc-barl">${mesi.map(x => `<span class="${x.k === sel ? "on" : ""}">${MESI3[daK(x.k).m - 1].slice(0,1).toUpperCase()}</span>`).join("")}</div>`;
+  if(sel === nascondiSe) return barre;
+  const del = rr.filter(e => e.k === sel).sort((x, y) => y.d - x.d || y.riga - x.riga);
+  const tot = somma(del);
+  return barre + `<div class="sc-dmese">
+    <div class="sc-dmese-t"><b>${nomeMeseK(sel, true).replace(/^./, c => c.toUpperCase())}</b><span style="color:var(--ink)">${del.length ? eur(tot) + " · " + del.length + (del.length === 1 ? " spesa" : " spese") : "nessuna spesa"}</span></div>
+    ${del.length ? `<div class="lista sc-dlista">${del.slice(0, 12).map(e => rigaSpesa(e)).join("")}</div>` : ""}
+    ${del.length > 12 ? `<div class="cnota">e altre ${del.length - 12}</div>` : ""}</div>`;
 }
 function kvHtml(coppie){
   return `<div class="tit-kv">${coppie.map(x => `<div><span>${x[0]}</span><b>${x[1]}</b></div>`).join("")}</div>`;
@@ -191,8 +216,8 @@ function renderCategoria(box, nome, m, a){
 
   const etich = serie.map((_, i) => MESI3[daK(K - 11 + i).m - 1].slice(0, 1).toUpperCase());
   const andamento = `<section class="sez"><div class="sez-t"><b>Ultimi 12 mesi</b><span>${eur0(serie.reduce((t,v)=>t+v,0))} in tutto</span></div><div class="carta">
-      ${barreHtml(serie, etich, 11, col(nome), media)}
-      <div class="leg"><span><i style="background:${col(nome)}"></i>${MESI3[m-1]}</span><span><i class="lin" style="border-top-color:var(--ink-3);border-top-style:dashed"></i>media ${eur0(media)}</span></div></div></section>`;
+      ${barreCliccabili(tutte, K, col(nome), K, media, K)}
+      <div class="leg"><span>tocca un mese per le sue spese</span><span><i class="lin" style="border-top-color:var(--ink-3);border-top-style:dashed"></i>media ${eur0(media)}</span></div></div></section>`;
 
   // sottocategorie del mese
   const sotto = {};
@@ -267,8 +292,7 @@ function renderSpesa(box, e, trovata, aggiorna){
         <div><span>Al mese</span><b>${eur0(tot12 / 12)}</b></div>
         <div><span>Ogni</span><b>${passo ? (passo < 1.5 ? "giorno" : Math.round(passo) + " giorni") : "—"}</b></div>
         <div><span>Più cara</span><b>${anno12.length ? eur(Math.max(...anno12.map(x => x.v))) : "—"}</b></div></div>
-      <div style="margin-top:14px">${barreHtml(serie, serie.map((_, i) => MESI3[daK(K - 11 + i).m - 1].slice(0, 1).toUpperCase()),
-        serie.length - 1 - (K - e.k), col(e.primary), 0)}</div></div></section>` : "";
+      <div style="margin-top:14px">${barreCliccabili(stesse, K, col(e.primary), Math.max(K - 11, Math.min(K, e.k)), 0, null)}</div></div></section>` : "";
   const altre = stesse.filter(x => x !== e).slice(0, 6);
   const altreH = altre.length ? `<section class="sez"><div class="sez-t"><b>Le altre volte</b><span>${stesse.length - 1} in tutto</span></div>
       <div class="lista">${altre.map(x => rigaSpesa(x, x.broker || x.secondary)).join("")}</div></section>` : "";
