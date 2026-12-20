@@ -10,14 +10,21 @@
    Dati da Schede.gs (funzione «schede»). */
 let sch = null, schOra = 0, schPila = [], schGrafici = [], schDopo = null;
 
-(function(){ const r = datiRicordati("sch"); if(r && r.d) sch = r.d; })();
+(function(){ const r = datiRicordati("sch"); if(r && r.d && r.d.spese){ sch = r.d; delete sch._righe; } })();
 
 function caricaSchede(forza){
   if(inVolo.sch) return inVolo.sch.then(() => sch);
   if(sch && !forza && Date.now() - schOra < 90000) return Promise.resolve(sch);
-  const p = prendi("sch", "schede", [], true);
+  // manda l'impronta della copia sul telefono: se il foglio non è cambiato torna solo { uguale }
+  const p = prendi("sch", "schede", [sch && sch.hash ? sch.hash : null], true);
   return p.then(d => {
-    if(valida("sch", p)){ sch = d; schOra = Date.now(); delete sch._righe; if(schPila.length) disegnaScheda(true); sicuro(aggiornaTessere); }
+    if(!valida("sch", p)) return sch;
+    schOra = Date.now();
+    if(d && d.uguale && sch){ ricordaDati("sch", sch); return sch; }
+    sch = d;
+    if(schPila.length) disegnaScheda(true);
+    sicuro(aggiornaTessere);
+    if(typeof datiCambiati === "function") sicuro(datiCambiati);
     return sch;
   });
 }
@@ -33,6 +40,8 @@ const oggiK = () => { const n = new Date(); return kMese(n.getFullYear(), n.getM
 function righeSch(){
   if(!sch || !sch.spese) return [];
   if(sch._righe) return sch._righe;
+  // non enumerabile: non finisce nella copia salvata sul telefono
+  Object.defineProperty(sch, "_righe", { value: null, writable: true, configurable: true, enumerable: false });
   sch._righe = sch.spese.map(r => ({ a:r[0], m:r[1], d:r[2], desc:r[3], v:r[4], broker:r[5], primary:r[6],
     secondary:r[7], note:r[8], riga:r[9], vd:r[10] != null ? r[10] : r[4], k:kMese(r[0], r[1]) }));
   return sch._righe;

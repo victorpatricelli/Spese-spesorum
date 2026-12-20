@@ -92,8 +92,13 @@ function invalida(...chiavi){
 }
 function precaricaTutto(){
   if(!cfg.url || !cfg.pin) return;
-  sicuro(() => caricaRiepilogo(true));
-  sicuro(() => caricaAnni(true));
+  // con la copia delle spese sul telefono (14-locale.js) Mese e Anno si calcolano lì
+  const copia = typeof haLocale === "function" ? haLocale() : !!localStorage.getItem(CHIAVE_DATI + "sch");
+  if(!copia){
+    sicuro(() => caricaRiepilogo(true));
+    sicuro(() => caricaAnni(true));
+  } else if(typeof haLocale === "function"){ sicuro(() => caricaRiepilogo(true)); }
+  if(typeof caricaSchede === "function") caricaSchede(true).catch(() => {});
   sicuro(() => caricaPortafoglio(false, true));
   sicuro(() => caricaAcquisto(false, true));
 }

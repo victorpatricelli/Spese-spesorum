@@ -3,7 +3,7 @@ function ricalcola(){
   invalida("year", "sum", "flussi");
   $("yearbody").innerHTML = `<div class="vuoto">Ricalcolo dal foglio…</div>`;
   google.script.run
-    .withSuccessHandler(() => caricaAnni())
+    .withSuccessHandler(() => { if(typeof caricaSchede === "function") caricaSchede(true).then(() => caricaAnni(), () => caricaAnni()); else caricaAnni(); })
     .withFailureHandler(err => { $("yearbody").innerHTML = `<div class="err"><span>${esc(err.message||err)}</span></div>`; })
     .azzeraCacheStat();
 }

@@ -97,6 +97,7 @@ function drena(){
           walletId:item.spesa.walletId});
         ultime = ultime.slice(0,12);
         coda = coda.filter(c => c.id !== item.id);
+        if(typeof aggiungiACopia === "function") sicuro(() => aggiungiACopia(item.spesa, res));
         // spesa scritta: Mese e Anno si rileggono in sottofondo (quando la coda è vuota)
         invalida("sum", "year");
         if(!coda.some(c => c.stato==="attesa")) precaricaTutto();
@@ -138,6 +139,7 @@ async function annulla(){
       if(!res.ok){ toast(res.errore, true); return; }
       if(res.totali && e.m === parseInt($("mm").value,10)) totali = res.totali;
       ultime.shift();
+      if(typeof togliDaCopia === "function") sicuro(() => togliDaCopia(e.a || getAnno(), e.riga));
       invalida("sum", "year");
       clearErr(); paint(); precaricaTutto();
       // presa da Wallet: il pagamento torna fra quelli da confermare

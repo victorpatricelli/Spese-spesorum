@@ -180,6 +180,7 @@ $("bsave").onclick = () => {
     .withSuccessHandler(res => {
       $("bsave").disabled = false;
       if(!res.ok){ toast(res.errore, true); return; }
+      if(typeof haLocale === "function" && haLocale()){ sch.budget = {}; v.forEach(x => sch.budget[x.nome] = x.valore); salvaCopia(); }
       $("bpanel").hidden = true; invalida("sum"); caricaRiepilogo(); toast("Budget salvato");
     })
     .withFailureHandler(err => { $("bsave").disabled=false; toast(String(err.message||err), true); })
