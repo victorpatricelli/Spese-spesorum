@@ -24,7 +24,8 @@ function caricaPortafoglio(forza, sottofondo){
   const p = prendi("port", "portafoglio", [], forza && !!port);
   p.then(d => { if(!valida("port", p)) return; vecchi.port = false; port = d; if(vede()) renderPortafoglio();
       else if(vista === "port" && pagPort === PG_WEALTH && typeof disegnaWealth === "function") sicuro(disegnaWealth);
-      if(typeof caricaTitoli === "function") caricaTitoli(true).catch(() => {}); },
+      if(typeof caricaTitoli === "function") caricaTitoli(true).catch(() => {});
+      if(vista === "port" && typeof preparaVicini === "function") preparaVicini(); },
     err => {
       if(!valida("port", p)) return;
       if($("pfRef")) $("pfRef").classList.remove("gira");
@@ -537,45 +538,154 @@ let pagPort = PG_PORT, setStato = null, setDati = null, setMin = 0, chSetPasso =
 const PAGINE_PORT = ["Tutto il portafoglio", "Wealth", "La settimana"];
 const GIORNI1 = ["L","M","M","G","V","S","D"];
 
+const pagEl = i => document.querySelector(`#pgPista > .pg-pag[data-p="${i}"]`);
+
+/* pagina corrente nel flusso, le altre ferme ai lati (pronte da mostrare) */
+function posaPagine(){
+  for(let i = 0; i < PAGINE_PORT.length; i++){
+    const el = pagEl(i);
+    el.classList.toggle("qui", i === pagPort);
+    el.classList.toggle("via", i !== pagPort);
+    el.style.transform = i === pagPort ? "" : `translateX(${i < pagPort ? -100 : 100}%)`;
+    el.setAttribute("aria-hidden", i === pagPort ? "false" : "true");
+    el.inert = i !== pagPort;
+  }
+  puntini(pagPort, pagPort, 0);
+}
+// pallini che si allungano e accorciano mentre il dito scorre
+function puntini(da, a, t){
+  [...$("pgDots").children].forEach((d,i) => {
+    const w = i === da && i === a ? 20 : i === da ? 20 - 14*t : i === a ? 6 + 14*t : 6;
+    d.style.width = w + "px";
+    d.classList.toggle("on", (t < .5 ? da : a) === i);
+  });
+}
+
+/* le pagine accanto si disegnano in anticipo, così scorrendo si vedono già.
+   Si ridisegnano solo se i dati sono cambiati. */
+const prep = [];
+const chiavePag = i => i === PG_PORT ? [port] : i === PG_WEALTH ? [port, typeof tit !== "undefined" ? tit : null, typeof titErrW !== "undefined" ? titErrW : null] : [setStato, setDati];
+const fresca = i => !!prep[i] && chiavePag(i).every((x,k) => x === prep[i][k]);
+function rendiPagina(i){
+  if(fresca(i)) return;
+  const prima = pagPort; pagPort = i;
+  try{
+    if(i === PG_PORT){ if(!port) return; renderPortafoglio(); }
+    else if(i === PG_WEALTH){ if(!port) return; disegnaWealth(); }
+    else { if(setDati) renderSettimana(false); else if(setStato) renderStatoSettimana(); else return; }
+    prep[i] = chiavePag(i);
+  } catch(e){ console.error(e); }
+  finally { pagPort = prima; sicuro(aggiornaTesta); }
+}
+let tPrep = 0;
+function preparaVicini(){
+  clearTimeout(tPrep);
+  tPrep = setTimeout(() => {
+    if(vista !== "port" || dito.attivo) return;
+    [pagPort - 1, pagPort + 1].filter(i => i >= 0 && i < PAGINE_PORT.length).forEach(i => {
+      if(i === PG_SETT && !setStato && !setDati){
+        api("settimana", ["stato"]).then(r => { if(!setDati){ setStato = r; } if(vista === "port" && pagPort !== PG_SETT) rendiPagina(PG_SETT); }, () => {});
+        return;
+      }
+      if(i === PG_WEALTH && typeof caricaTitoli === "function" && !tit && !titErrW)
+        caricaTitoli(true).then(() => { if(vista === "port" && pagPort !== PG_WEALTH) rendiPagina(PG_WEALTH); }, () => {});
+      rendiPagina(i);
+    });
+  }, 400);
+}
+
 function mostraPaginaPort(){
   $("pgNome").textContent = PAGINE_PORT[pagPort];
-  [...$("pgDots").children].forEach((d,i) => d.classList.toggle("on", i===pagPort));
   $("pgPrima").disabled = pagPort === 0;
   $("pgDopo").disabled = pagPort === PAGINE_PORT.length - 1;
-  $("setbody").hidden = pagPort !== PG_SETT;
-  $("portbody").hidden = pagPort !== PG_PORT;
-  $("wealthbody").hidden = pagPort !== PG_WEALTH;
-  // acquisti, dividendi e PAC solo nella pagina del portafoglio
-  $("vaiAcquisto").hidden = $("pfTessere").hidden = pagPort === PG_WEALTH;
+  posaPagine();
   sicuro(aggiornaTesta);
-  if(pagPort === PG_SETT) caricaSettimana();
+  if(fresca(pagPort)){
+    // già disegnata mentre era a lato: niente ridisegno, solo aggiornamento se i dati sono vecchi
+    if(vecchi.port && pagPort !== PG_SETT) caricaPortafoglio(false, true);
+  }
+  else if(pagPort === PG_SETT) caricaSettimana();
   else if(pagPort === PG_WEALTH) caricaWealth();
   else caricaPortafoglio();
+  preparaVicini();
 }
+
+// cambio pagina: scivola di lato (scorrendo il dito o toccando un pallino)
 function vaiPagina(n){
-  if(n === pagPort || n < 0 || n >= PAGINE_PORT.length) return;
-  const avanti = n > pagPort;
+  if(n === pagPort || n < 0 || n >= PAGINE_PORT.length || dito.anima) return;
+  if(Math.abs(n - pagPort) === 1) return scivola(n, 0, 0);
   pagPort = n;
-  const v = $("viewPort");
-  v.classList.remove("view", "da-dx", "da-sx"); void v.offsetWidth;
-  v.classList.add(avanti ? "da-dx" : "da-sx");
+  const v = $("pgPista");
+  v.classList.remove("da-dx", "da-sx"); void v.offsetWidth;
+  v.classList.add(n > 0 ? "da-dx" : "da-sx");
   window.scrollTo({top:0});
   mostraPaginaPort();
 }
 $("pgPrima").onclick = () => vaiPagina(pagPort - 1);
 $("pgDopo").onclick = () => vaiPagina(pagPort + 1);
-// i pallini si possono anche toccare
 [...$("pgDots").children].forEach((d,i) => d.onclick = () => vaiPagina(i));
 
-/* ── cambio pagina con lo scorrimento del dito (dicembre 2026) ──
-   La pagina segue il dito in orizzontale; oltre un certo tratto (o con un
-   colpo veloce) passa alla pagina accanto. Non parte se il dito inizia su
-   un grafico, un campo, uno slider o una fila che scorre già di lato. */
+/* ── scorrimento col dito (dicembre 2026) ──
+   Le tre pagine stanno su una pista: trascinando, la pista segue il dito e
+   la pagina accanto entra già disegnata. Il dito vale su tutto lo schermo
+   della scheda (anche sotto una pagina corta), tranne barra in basso,
+   riquadri aperti, grafici, campi e file che scorrono già di lato. */
+const dito = { attivo:false, anima:false };
+const GAP = 24;   // spazio fra una pagina e l'altra mentre scorrono
+
+function alzaVicino(i, off){
+  const el = pagEl(i); if(!el) return;
+  el.style.transform = `translate(${i < pagPort ? "calc(-100% - " + GAP + "px)" : "calc(100% + " + GAP + "px)"}, ${off}px)`;
+}
+// quanto spostare in giù la pagina accanto perché entri all'altezza dello schermo
+function offsetVicino(){
+  const top = $("pgPista").getBoundingClientRect().top;
+  const testa = $("appbar") ? $("appbar").getBoundingClientRect().bottom : 0;
+  return Math.max(0, testa + 12 - top);
+}
+
+function scivola(n, dx, vel){
+  const pista = $("pgPista"), W = pista.clientWidth + GAP, dir = n > pagPort ? 1 : -1;
+  dito.anima = true;
+  rendiPagina(n);
+  const off = offsetVicino();
+  pagEl(n).classList.add("vede"); alzaVicino(n, off);
+  pista.style.transition = "none";
+  pista.style.transform = `translateX(${dx}px)`;
+  void pista.offsetWidth;
+  const resto = W - Math.abs(dx);
+  const dur = Math.max(180, Math.min(380, vel ? resto / Math.max(vel, .8) : 340));
+  pista.style.transition = `transform ${dur}ms cubic-bezier(.22,.8,.24,1)`;
+  pista.style.transform = `translateX(${-dir * W}px)`;
+  const da = pagPort;
+  animaPuntini(da, n, Math.abs(dx) / W, dur);
+  if(typeof vibra === "function") vibra("tap");
+  setTimeout(() => {
+    const y = window.scrollY;
+    pista.style.transition = "none"; pista.style.transform = "";
+    pagEl(n).classList.remove("vede");
+    pagPort = n;
+    mostraPaginaPort();
+    // la pagina nuova resta dov'era sullo schermo, poi sale in cima con calma
+    if(off > 0){ window.scrollTo({top: Math.max(0, y - off)}); setTimeout(() => window.scrollTo({top:0, behavior:"smooth"}), 60); }
+    dito.anima = false;
+  }, dur + 10);
+}
+function animaPuntini(da, a, t0, dur){
+  const inizio = performance.now();
+  const passo = now => {
+    const k = Math.min(1, (now - inizio) / dur), e = 1 - Math.pow(1 - k, 3);
+    puntini(da, a, t0 + (1 - t0) * e);
+    if(k < 1) requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+}
+
 (() => {
-  const v = $("viewPort");
-  let x0 = 0, y0 = 0, t0 = 0, dx = 0, stato = 0; // 0 nessuno · 1 in attesa · 2 orizzontale · -1 verticale
+  let x0 = 0, y0 = 0, dx = 0, stato = 0, off = 0, W = 1, storia = [];
+  const fuori = el => !el || !el.closest || el.closest(".nav,.foglio,.tsh,.scrim,.dialog,.toast,.avviso,#ctaBar");
   const bloccato = el => {
-    for(let e = el; e && e !== v; e = e.parentElement){
+    for(let e = el; e && e !== document.body; e = e.parentElement){
       if(/^(CANVAS|INPUT|TEXTAREA|SELECT)$/.test(e.tagName)) return true;
       if(e.scrollWidth > e.clientWidth + 2){
         const ox = getComputedStyle(e).overflowX;
@@ -584,45 +694,61 @@ $("pgDopo").onclick = () => vaiPagina(pagPort + 1);
     }
     return false;
   };
-  const sposta = x => { v.style.transform = x ? `translateX(${x}px)` : ""; v.style.opacity = x ? String(1 - Math.min(Math.abs(x) / 900, .25)) : ""; };
-  v.addEventListener("touchstart", e => {
+  const vicino = () => dx < 0 ? pagPort + 1 : pagPort - 1;
+  const esiste = i => i >= 0 && i < PAGINE_PORT.length;
+  document.addEventListener("touchstart", e => {
     stato = 0;
-    if(vista !== "port" || e.touches.length !== 1 || bloccato(e.target)) return;
+    if(vista !== "port" || $("viewPort").hidden || dito.anima || e.touches.length !== 1 || fuori(e.target) || bloccato(e.target)) return;
     const t = e.touches[0];
-    x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); dx = 0; stato = 1;
-    v.style.transition = "none";
+    x0 = t.clientX; y0 = t.clientY; dx = 0; stato = 1; storia = [[performance.now(), x0]];
   }, {passive:true});
-  v.addEventListener("touchmove", e => {
+  document.addEventListener("touchmove", e => {
     if(stato < 1) return;
     const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
     if(stato === 1){
-      if(Math.abs(mx) < 10 && Math.abs(my) < 10) return;
-      stato = Math.abs(mx) > Math.abs(my) * 1.3 ? 2 : -1;
+      if(Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      stato = Math.abs(mx) > Math.abs(my) * 1.2 ? 2 : -1;
       if(stato < 0) return;
+      dito.attivo = true;
+      // pronte le due pagine accanto, all'altezza dello schermo
+      const pista = $("pgPista"); W = pista.clientWidth + GAP; off = offsetVicino();
+      [pagPort - 1, pagPort + 1].filter(esiste).forEach(i => { rendiPagina(i); pagEl(i).classList.add("vede"); alzaVicino(i, off); });
+      pista.style.transition = "none";
+      x0 = t.clientX - (mx > 0 ? 8 : -8);
     }
     e.preventDefault();
-    // ai bordi (prima e ultima pagina) fa resistenza
-    const bordo = (mx > 0 && pagPort === 0) || (mx < 0 && pagPort === PAGINE_PORT.length - 1);
-    dx = bordo ? mx / 4 : mx;
-    sposta(dx);
+    let d = t.clientX - x0;
+    // alla prima e all'ultima pagina fa resistenza
+    if(!esiste(d < 0 ? pagPort + 1 : pagPort - 1)) d = d / (1 + Math.abs(d) / 90) ;
+    dx = d;
+    $("pgPista").style.transform = `translateX(${dx}px)`;
+    if(esiste(vicino())) puntini(pagPort, vicino(), Math.min(1, Math.abs(dx) / W));
+    storia.push([performance.now(), t.clientX]); if(storia.length > 6) storia.shift();
   }, {passive:false});
   const fine = () => {
     if(stato !== 2){ stato = 0; return; }
-    stato = 0;
-    const veloce = Math.abs(dx) > 40 && Date.now() - t0 < 280;
-    const dir = dx < 0 ? 1 : -1, n = pagPort + dir;
-    const passa = (Math.abs(dx) > v.clientWidth * .28 || veloce) && n >= 0 && n < PAGINE_PORT.length;
-    v.style.transition = "transform .22s var(--ease), opacity .22s var(--ease)";
-    if(passa){
-      sposta(-dir * v.clientWidth * .35);
-      setTimeout(() => { v.style.transition = ""; sposta(0); vaiPagina(n); }, 150);
-    } else {
-      sposta(0);
-      setTimeout(() => { v.style.transition = ""; }, 230);
-    }
+    stato = 0; dito.attivo = false;
+    const [ta, xa] = storia[0], [tb, xb] = storia[storia.length - 1];
+    const vel = (xb - xa) / Math.max(1, tb - ta);           // px/ms, negativo = verso sinistra
+    const n = vicino();
+    const passa = esiste(n) && Math.sign(vel || dx) === Math.sign(dx) &&
+      (Math.abs(dx) > W * .33 || Math.abs(vel) > .35);
+    const tieni = [pagPort - 1, pagPort + 1].filter(esiste).filter(i => !passa || i !== n);
+    if(passa){ tieni.forEach(i => pagEl(i).classList.remove("vede")); scivola(n, dx, Math.abs(vel)); return; }
+    // torna indietro come una molla
+    const pista = $("pgPista");
+    dito.anima = true;
+    pista.style.transition = "transform .32s cubic-bezier(.3,1.25,.5,1)";
+    pista.style.transform = "translateX(0)";
+    if(esiste(n)) animaPuntini(n, pagPort, 1 - Math.min(1, Math.abs(dx) / W), 300);
+    setTimeout(() => {
+      pista.style.transition = ""; pista.style.transform = "";
+      tieni.forEach(i => { pagEl(i).classList.remove("vede"); });
+      posaPagine(); dito.anima = false;
+    }, 330);
   };
-  v.addEventListener("touchend", fine);
-  v.addEventListener("touchcancel", fine);
+  document.addEventListener("touchend", fine);
+  document.addEventListener("touchcancel", fine);
 })();
 
 const vedeSett = () => vista === "port" && pagPort === PG_SETT;
