@@ -30,7 +30,7 @@ $("nav").onclick = e => {
   ["add","sum","year","port","buy"].forEach(k => {
     const el = $({add:"viewAdd",sum:"viewSum",year:"viewYear",port:"viewPort",buy:"viewBuy"}[k]);
     el.hidden = vista!==k;
-    if(vista===k){ el.classList.remove("view"); void el.offsetWidth; el.classList.add("view"); }
+    if(vista===k){ el.classList.remove("view","da-dx","da-sx"); void el.offsetWidth; el.classList.add("view"); }
   });
   // il pulsante Aggiungi fisso in basso esiste solo nella scheda Aggiungi
   $("ctaBar").hidden = vista !== "add";

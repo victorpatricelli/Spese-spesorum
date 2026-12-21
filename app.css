@@ -1602,3 +1602,15 @@ body.tsh-aperto{overflow:hidden}
 .pn-auto .ms{font-size:16px}
 .pn-auto.on{background:var(--good-s);border-color:transparent;color:var(--on-good-s)}
 .pn-in input[readonly]{background:var(--sheet-2);border-color:transparent}
+
+/* ═══════════ Portafoglio: pagine con lo scorrimento del dito (dicembre 2026) ═══════════
+   Niente più frecce: si cambia pagina scorrendo di lato o toccando i pallini. */
+#pgPrima,#pgDopo{display:none}
+#viewPort .pg-nav{min-height:44px;justify-content:center}
+#viewPort .pg-dots i{cursor:pointer;position:relative}
+#viewPort .pg-dots i::after{content:"";position:absolute;inset:-10px -4px}
+#viewPort .pg-dots{gap:8px;margin-top:7px}
+.da-dx{animation:daDx .3s var(--ease-emph)}
+.da-sx{animation:daSx .3s var(--ease-emph)}
+@keyframes daDx{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
+@keyframes daSx{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}

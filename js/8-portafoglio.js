@@ -554,13 +554,76 @@ function mostraPaginaPort(){
 }
 function vaiPagina(n){
   if(n === pagPort || n < 0 || n >= PAGINE_PORT.length) return;
+  const avanti = n > pagPort;
   pagPort = n;
-  const v = $("viewPort"); v.classList.remove("view"); void v.offsetWidth; v.classList.add("view");
+  const v = $("viewPort");
+  v.classList.remove("view", "da-dx", "da-sx"); void v.offsetWidth;
+  v.classList.add(avanti ? "da-dx" : "da-sx");
   window.scrollTo({top:0});
   mostraPaginaPort();
 }
 $("pgPrima").onclick = () => vaiPagina(pagPort - 1);
 $("pgDopo").onclick = () => vaiPagina(pagPort + 1);
+// i pallini si possono anche toccare
+[...$("pgDots").children].forEach((d,i) => d.onclick = () => vaiPagina(i));
+
+/* ── cambio pagina con lo scorrimento del dito (dicembre 2026) ──
+   La pagina segue il dito in orizzontale; oltre un certo tratto (o con un
+   colpo veloce) passa alla pagina accanto. Non parte se il dito inizia su
+   un grafico, un campo, uno slider o una fila che scorre già di lato. */
+(() => {
+  const v = $("viewPort");
+  let x0 = 0, y0 = 0, t0 = 0, dx = 0, stato = 0; // 0 nessuno · 1 in attesa · 2 orizzontale · -1 verticale
+  const bloccato = el => {
+    for(let e = el; e && e !== v; e = e.parentElement){
+      if(/^(CANVAS|INPUT|TEXTAREA|SELECT)$/.test(e.tagName)) return true;
+      if(e.scrollWidth > e.clientWidth + 2){
+        const ox = getComputedStyle(e).overflowX;
+        if(ox === "auto" || ox === "scroll") return true;
+      }
+    }
+    return false;
+  };
+  const sposta = x => { v.style.transform = x ? `translateX(${x}px)` : ""; v.style.opacity = x ? String(1 - Math.min(Math.abs(x) / 900, .25)) : ""; };
+  v.addEventListener("touchstart", e => {
+    stato = 0;
+    if(vista !== "port" || e.touches.length !== 1 || bloccato(e.target)) return;
+    const t = e.touches[0];
+    x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); dx = 0; stato = 1;
+    v.style.transition = "none";
+  }, {passive:true});
+  v.addEventListener("touchmove", e => {
+    if(stato < 1) return;
+    const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
+    if(stato === 1){
+      if(Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+      stato = Math.abs(mx) > Math.abs(my) * 1.3 ? 2 : -1;
+      if(stato < 0) return;
+    }
+    e.preventDefault();
+    // ai bordi (prima e ultima pagina) fa resistenza
+    const bordo = (mx > 0 && pagPort === 0) || (mx < 0 && pagPort === PAGINE_PORT.length - 1);
+    dx = bordo ? mx / 4 : mx;
+    sposta(dx);
+  }, {passive:false});
+  const fine = () => {
+    if(stato !== 2){ stato = 0; return; }
+    stato = 0;
+    const veloce = Math.abs(dx) > 40 && Date.now() - t0 < 280;
+    const dir = dx < 0 ? 1 : -1, n = pagPort + dir;
+    const passa = (Math.abs(dx) > v.clientWidth * .28 || veloce) && n >= 0 && n < PAGINE_PORT.length;
+    v.style.transition = "transform .22s var(--ease), opacity .22s var(--ease)";
+    if(passa){
+      sposta(-dir * v.clientWidth * .35);
+      setTimeout(() => { v.style.transition = ""; sposta(0); vaiPagina(n); }, 150);
+    } else {
+      sposta(0);
+      setTimeout(() => { v.style.transition = ""; }, 230);
+    }
+  };
+  v.addEventListener("touchend", fine);
+  v.addEventListener("touchcancel", fine);
+})();
 
 const vedeSett = () => vista === "port" && pagPort === PG_SETT;
 
