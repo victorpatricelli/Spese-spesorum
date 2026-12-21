@@ -342,14 +342,14 @@ function heroWealth(){
   const a = port && port.allocazione, pos = port && port.posizioni;
   const patrimonio = a ? a.totale : pos ? pos.totali.valore : 0;
   const I = impPiano(), X = proiezione(I, patrimonio);
-  const intero = Math.trunc(patrimonio), cent = Math.round((patrimonio - intero) * 100);
+  const Z = spezza(patrimonio);
   const D = versatiMesi();
   let anno = null, tot = 0;
   if(D){ anno = Math.floor(D.k1 / 12); for(let k = anno * 12; k <= D.k1; k++) if(D.mesi[k]) tot += D.mesi[k].v; }
   const quota = X.liberta ? Math.min(1, patrimonio / X.liberta) : 0;
   return `<div class="inch">
     <div class="inch-sopra"><span>Patrimonio oggi</span><span>${new Date().getFullYear() - I.nascita} anni</span></div>
-    <div class="inch-big">€ ${intero.toLocaleString("it-IT")}<small style="margin-left:0">,${String(cent).padStart(2,"0")}</small></div>
+    <div class="inch-big">€ ${Z.i}<small style="margin-left:0">,${Z.c}</small></div>
     <div class="pf-chips">
       ${anno ? `<span class="pill ${tot >= 0 ? "good" : "bad"}"><span class="ms">add_card</span>versati nel ${anno} ${segno(tot)}</span>` : ``}
       <span class="pill neu"><span class="ms">elderly</span>a ${I.pensione} anni ~${eur0(Math.max(0, X.alla.p))}</span></div>
@@ -365,13 +365,13 @@ function disegnaWealth(){
   const vers = vh ? `<section class="sez"><div class="carta">${vh}</div></section>`
     : tit || titErrW ? `` : `<section class="sez"><div class="skel" style="height:190px"></div></section>`;
   const pn = cartaPiano();
-  box.innerHTML = heroWealth() + vers + (pn ? `<section class="sez">${pn}</section>` : ``);
+  box.innerHTML = heroWealth() + cartaPatrimonio() + vers + (pn ? `<section class="sez">${pn}</section>` : ``);
   sicuro(aggiornaTesta);
   if($("vrsN")) $("vrsN").onclick = e => { const b = e.target.closest("[data-n]"); if(!b) return; vrsMesi = +b.dataset.n; sicuro(disegnaWealth); };
   if($("vrsAnelli")) $("vrsAnelli").onclick = e => { const b = e.target.closest("[data-vk]"); if(!b) return; vibra("tap"); vrsSel = +b.dataset.vk; sicuro(disegnaWealth); };
   if($("vrsOb")) $("vrsOb").onclick = () => apriImpPiano(true);
   if($("pnImp")) $("pnImp").onclick = () => apriImpPiano(false);
-  graficoPiano();
+  graficoPiano(); sicuro(graficoPatrimonio);
 }
 const disegnaPiano = () => { if(vista === "port" && pagPort === PG_WEALTH) disegnaWealth(); };
 let titErrW = false;

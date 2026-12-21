@@ -766,7 +766,7 @@ $("yearbody").addEventListener("click", e => {
   }
 }, true);
 
-// Portafoglio: due tessere sotto «Registra un acquisto»
+// Portafoglio: tessere sotto il patrimonio
 $("pfTessere").onclick = e => {
   const b = e.target.closest("[data-t]"); if(!b) return;
   if(b.dataset.t === "div") apriSchedaDividendi(); else apriSchedaPac();
@@ -776,8 +776,8 @@ function aggiornaTessere(){
   const K = oggiK();
   const d12 = (sch.dividendi || []).filter(x => kMese(+x[0].slice(0,4), +x[0].slice(5,7)) > K - 12).reduce((t, x) => t + x[2], 0);
   const r = ratePac(), u = r[r.length-1];
-  $("tsDiv").textContent = d12 ? eur0(d12) + " in 12 mesi" : "Netti, per titolo";
-  $("tsPac").textContent = u ? "ultima rata " + dataCorta(u.d) : "Rate e valore";
+  $("tsDiv").textContent = d12 ? eur0(d12) + "/anno" : "Netti, per titolo";
+  $("tsPac").textContent = u ? "rata " + dataCorta(u.d) : "Rate e valore";
 }
 caricaSchede().then(aggiornaTessere, () => {});
 setTimeout(aggiornaTessere, 0);

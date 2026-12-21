@@ -19,19 +19,26 @@ function caricaPortafoglio(forza, sottofondo){
   // con dati già a schermo gira solo l'icona di aggiornamento
   if(!sottofondo){
     if(port && $("pfRef")) $("pfRef").classList.add("gira");
-    else $("portbody").innerHTML = `<div class="skel" style="height:140px"></div><div class="skel"></div>`;
+    else { $("portHero").innerHTML = `<div class="skel" style="height:220px"></div>`; $("portbody").innerHTML = `<div class="skel" style="height:320px"></div>`; }
   }
   const p = prendi("port", "portafoglio", [], forza && !!port);
   p.then(d => { if(!valida("port", p)) return; vecchi.port = false; port = d; if(vede()) renderPortafoglio();
       else if(vista === "port" && pagPort === PG_WEALTH && typeof disegnaWealth === "function") sicuro(disegnaWealth);
-      if(typeof caricaTitoli === "function") caricaTitoli(true).catch(() => {});
+      if(typeof caricaTitoli === "function"){
+        const prima = JSON.stringify(tit && [tit.titoli, tit.storia, tit.versati, tit.geo, tit.chiusi]);
+        caricaTitoli(true).then(() => {
+          if(JSON.stringify(tit && [tit.titoli, tit.storia, tit.versati, tit.geo, tit.chiusi]) === prima) return;
+          // non mentre stai scrivendo un importo o scorrendo fra le pagine: si aggiorna alla prossima apertura
+          if(vede() && !dito.attivo && !dito.anima && !($("calcIn") && $("calcIn").value)) sicuro(renderPortafoglio);
+        }).catch(() => {});
+      }
       if(vista === "port" && typeof preparaVicini === "function") preparaVicini(); },
     err => {
       if(!valida("port", p)) return;
       if($("pfRef")) $("pfRef").classList.remove("gira");
       if(!vede()) return;
       if(port) toast(String(err.message||err), true);
-      else $("portbody").innerHTML = `<div class="err"><span>${esc(err.message||err)}</span></div>`;
+      else { $("portHero").innerHTML = ""; $("portbody").innerHTML = `<div class="err"><span>${esc(err.message||err)}</span></div>`; }
     });
 }
 
@@ -45,7 +52,7 @@ const DOMINI = {
   STLAM:"stellantis.com", PG:"pg.com", UNA:"unilever.com", ULVR:"unilever.com", UNV0:"unilever.com",
   AAPL:"apple.com", MSFT:"microsoft.com", AMZN:"amazon.com", NVDA:"nvidia.com", V:"visa.com",
   O:"realtyincome.com", META:"meta.com", TSLA:"tesla.com", ISP:"intesasanpaolo.com", ENI:"eni.com",
-  RACE:"ferrari.com", UCG:"unicredit.it", MA:"mastercard.com", PEP:"pepsico.com", MCD:"mcdonalds.com"
+  RACE:"ferrari.com", UCG:"unicredit.it", MA:"mastercard.com", PEP:"pepsico.com", MCD:"mcdonalds.com", ALNY:"alnylam.com", GILD:"gilead.com"
 };
 function simboloTicker(t){
   const s = String(t||"").toUpperCase().split(":").pop().split(".")[0];
@@ -129,7 +136,8 @@ function graficoStorico(){
   const tinta = P.primario;
 
   $("storDelta").innerHTML = `${eur0(ultimo)}<small style="color:var(--ink-2)">${segno(diff)} nel periodo</small>`;
-  $("storDa").textContent = "dal " + dataLunga(s[0][0]) + " · la variazione include i nuovi acquisti, non è solo rendimento";
+  const X = periodo === "YTD" && storiaMesi().length >= 2 ? sommario(tratto()) : null;
+  $("storDa").textContent = "dal " + dataLunga(s[0][0]) + (X ? " · versati " + segno(X.vers) + ", dal mercato " + segno(X.mercato) : " · versamenti compresi");
   const tile = (k, v, d) => `<div><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
   $("storStats").innerHTML =
     tile("Massimo", eur0(valori[iMax]), dataCorta(s[iMax][0])) +
@@ -327,57 +335,7 @@ function graficoAllocazione(){
         label:c=>c.label+" · "+eur0(c.raw)+" ("+pc1(c.raw/tot)+")"}}}}});
 }
 
-/* ── oggi: variazione giornaliera di ciascun titolo ──
-   varEur dal foglio; la % è sul valore di ieri (valore − varEur). */
-let modoOggi = "%";
 const pcs2 = n => (n>0.00005?"+":n<-0.00005?"−":"") + Math.abs(n*100).toFixed(2).replace(".",",") + "%";
-const segno2 = n => (n>0.005?"+":n<-0.005?"−":"") + eur(Math.abs(n));
-function datiOggi(pos){
-  return pos.lista.filter(p => p.varEur != null && isFinite(p.varEur)).map(p => {
-    const base = p.valore - p.varEur;
-    return Object.assign({}, p, {pct: base > 0 ? p.varEur/base : 0});
-  });
-}
-function avatarSm(p){ return avatar(p).replace('class="pf-av', 'class="pf-av sm'); }
-
-let oggiTutti = false;
-function bloccoOggi(pos){
-  const d = datiOggi(pos);
-  const k = modoOggi === "%" ? "pct" : "varEur";
-  const fP = modoOggi === "%" ? pcs2 : segno2, fS = modoOggi === "%" ? segno2 : pcs2;
-  const kS = modoOggi === "%" ? "varEur" : "pct";
-  d.sort((a,b) => b[k] - a[k]);
-  const eps = k === "pct" ? 0.00005 : 0.005;
-  const su = d.filter(x => x[k] > eps).length, giu = d.filter(x => x[k] < -eps).length, pari = d.length - su - giu;
-  const max = Math.max(...d.map(x => Math.abs(x[k]))) || 0;
-  const cls = v => v > eps ? "up" : v < -eps ? "down" : "";
-
-  const brd = `<div class="pf-brd">
-      ${su ? `<i style="flex:${su} 1 0;background:var(--good)"></i>` : ``}
-      ${pari ? `<i style="flex:${pari} 1 0;background:var(--sheet-3);animation-delay:80ms"></i>` : ``}
-      ${giu ? `<i style="flex:${giu} 1 0;background:var(--bad);animation-delay:160ms"></i>` : ``}</div>
-    <div class="pf-brdlab">
-      <span><span class="ms f up-t">arrow_upward</span><b>${su}</b> in rialzo</span>
-      ${pari ? `<span><b>${pari}</b> invariati</span>` : ``}
-      <span><span class="ms f down-t">arrow_downward</span><b>${giu}</b> in ribasso</span></div>`;
-
-  if(!max) return brd + `<div class="pf-mvnote"><span class="ms">bedtime</span>Nessuna variazione oggi: mercati chiusi o prezzi non ancora aggiornati.</div>`;
-
-  const best = d[0], worst = d[d.length-1];
-  const tile = (x, lab) => `<div>${avatarSm(x)}<div>
-      <div class="k">${lab}</div><div class="v ${cls(x[k]) ? cls(x[k])+"-t" : ""}">${fP(x[k])}</div><div class="d">${esc(x.nome)}</div></div></div>`;
-  const top = d.length > 1 ? `<div class="pf-mvtop">${tile(best, "Migliore")}${tile(worst, "Peggiore")}</div>` : ``;
-
-  const righe = d.map((x, i) => {
-    const c = cls(x[k]), w = Math.abs(x[k]) / max * 50;
-    return `<div class="pf-mv" data-tit="${esc(x.nome)}" role="button" tabindex="0">${avatarSm(x)}<div class="pf-mvc">
-        <div class="pf-mvh"><span class="nm">${esc(x.nome)}</span><span class="vv ${c ? c+"-t" : ""}">${fP(x[k])}</span></div>
-        <div class="pf-mvt"><i class="z"></i>${c ? `<i class="b ${c}" style="width:${w.toFixed(2)}%;animation-delay:${i*45}ms"></i>` : ``}</div>
-        <div class="pf-mvf"><span>${fS(x[kS])}</span><span>${eur0(x.valore)}</span></div></div></div>`;
-  }).join("");
-  // tutti i titoli, sempre: la lista completa è il punto della carta
-  return brd + top + `<div style="margin-top:6px">${righe}</div>`;
-}
 
 /* ── prezzo di una quota oggi ──
    Valore ÷ quote dal foglio. Per i titoli in dollari lo riporta in $ col
@@ -395,32 +353,8 @@ function prezzoOggi(p){
 }
 const fmtPrezzo = x => x ? x.s + x.v.toLocaleString("it-IT", {minimumFractionDigits:2, maximumFractionDigits: x.v < 10 ? 3 : 2}) : "";
 
-/* ── posizioni ── */
-function bloccoPosizioni(pos){
-  const lista = pos.lista.filter(p => filtroPos==="Tutti" || (filtroPos==="ETF" ? /etf/i.test(p.tipo) : !/etf/i.test(p.tipo)));
-  const gruppi = {};
-  lista.forEach(p => { if(!gruppi[p.tipo]) gruppi[p.tipo] = []; gruppi[p.tipo].push(p); });
-  const nomi = Object.keys(gruppi).sort((a,b) =>
-    gruppi[b].reduce((s,p)=>s+p.valore,0) - gruppi[a].reduce((s,p)=>s+p.valore,0));
-  if(!nomi.length) return `<div class="vuoto">Nessuna posizione.</div>`;
-  return `<div class="lista">` + nomi.map(g => {
-    const righe = gruppi[g].slice().sort((a,b) => b.valore - a.valore);
-    const tot = righe.reduce((s,p)=>s+p.valore,0);
-    return `<div class="pf-lgrp"><span>${esc(g)}</span><span>${eur0(tot)}</span></div>` + righe.map(p => {
-      const pill = p.rend != null ? `<span class="pf-pill ${p.rend>=0?"up":"down"}">${pcs(p.rend)}</span>` : ``;
-      const oggi = p.varEur != null ? `<span class="pf-oggi">oggi ${segno(p.varEur)}</span>` : ``;
-      return `<div class="riga pf-pos" data-tit="${esc(p.nome)}" role="button" tabindex="0" aria-label="Dettagli di ${esc(p.nome)}">${avatar(p)}
-        <span class="tx"><div class="t1">${esc(p.nome)}</div>
-          <div class="t2">${[p.quote!=null ? p.quote.toLocaleString("it-IT")+" quote" : "", fmtPrezzo(prezzoOggi(p))].filter(Boolean).join(" · ")}</div></span>
-        <span class="dx"><span class="v">${eur0(p.valore)}</span>${pill}${oggi}</span>
-        <span class="ms pf-vai" aria-hidden="true">chevron_right</span>
-      </div>`;
-    }).join("");
-  }).join("") + `</div>`;
-}
-
-/* Portafoglio: patrimonio, andamento, oggi (raccolto), allocazione,
-   dove mettere i nuovi soldi, posizioni. */
+/* Portafoglio: patrimonio, andamento, posizioni, composizione, nuovi soldi,
+   guadagno in tutto. Le carte stanno in 17-rendimento.js. */
 function renderPortafoglio(){
   const p = port, a = p.allocazione, pos = p.posizioni, st = p.storico || [];
   const errori = [p.erroreAllocazione, p.errorePosizioni, p.erroreStorico].filter(Boolean)
@@ -432,7 +366,7 @@ function renderPortafoglio(){
   const T = pos ? pos.totali : null;
   const investito = T ? T.valore : totale - (cash ? cash.attuale : 0);
   const liq = cash ? cash.attuale : Math.max(0, totale - investito);
-  const intero = Math.trunc(totale), cent = Math.round((totale - intero)*100);
+  const Z = spezza(totale);
   const baseOggi = T ? T.valore - T.varOggi : 0;
   const chipOggi = T && T.varOggi != null ? `<span class="pill ${T.varOggi>=0?"good":"bad"}">
       <span class="ms">${T.varOggi>=0?"trending_up":"trending_down"}</span>oggi ${segno(T.varOggi)} · ${pcs(baseOggi?T.varOggi/baseOggi:0)}</span>` : ``;
@@ -442,7 +376,7 @@ function renderPortafoglio(){
   const hero = `<div class="inch">
       <div class="inch-sopra"><span>Patrimonio totale</span>
         <button class="pf-ref rip" id="pfRef" aria-label="Aggiorna" onclick="caricaPortafoglio(true)"><span class="ms">refresh</span></button></div>
-      <div class="inch-big">€ ${intero.toLocaleString("it-IT")}<small style="margin-left:0">,${String(cent).padStart(2,"0")}</small></div>
+      <div class="inch-big">€ ${Z.i}<small style="margin-left:0">,${Z.c}</small></div>
       <div class="pf-chips">${chipOggi}${chipTot}</div>
       ${totale > 0 ? `<div class="pf-comp">
         <i style="flex:${investito} 1 0;background:var(--card-text)"></i>
@@ -452,68 +386,21 @@ function renderPortafoglio(){
         <span><i style="background:var(--hl)"></i>Liquidità <b>${eur0(liq)}</b></span></div>` : ``}
     </div>`;
 
-  // ── andamento
-  const grafico = st.length >= 2 ? `<section class="sez"><div class="carta">
-      <div class="carta-t"><b>Valore investito</b><span></span></div>
-      <div class="pf-delta" id="storDelta"></div>
-      <div class="pf-da" id="storDa"></div>
-      <div class="cbox" style="height:200px;margin-top:12px"><canvas id="cvStor" role="img" aria-label="Valore investito nel tempo"></canvas></div>
-      <div class="seg" id="periodi" style="margin-top:12px">${PERIODI.map(x =>
-        `<button class="${x[0]===periodo?"on":""}" data-p="${x[0]}">${x[0]}</button>`).join("")}</div>
-      <div class="pf-stats" id="storStats"></div></div></section>` : ``;
-
-  // ── oggi
-  const oggiOk = pos && pos.lista.some(x => x.varEur != null);
-  const oggi = oggiOk ? `<section class="sez"><div class="carta">
-      <div class="carta-t" style="align-items:center"><b>Oggi sui mercati</b>
-        <div class="seg" id="oggiModo" style="width:96px">${["%","€"].map(m =>
-          `<button class="${m===modoOggi?"on":""}" data-m="${m}">${m}</button>`).join("")}</div></div>
-      <div id="oggiBox">${bloccoOggi(pos)}</div></div></section>` : ``;
-
   // ── allocazione e calcolatore
-  const allocazione = a ? `<section class="sez"><div class="sez-t"><b>Allocazione</b><span>attuale · obiettivo</span></div><div class="carta">
-      ${bloccoAllocazione(a)}</div></section>
-
-    <section class="sez"><div class="sez-t"><b>Dove metto i nuovi soldi?</b><span>senza vendere niente</span></div><div class="carta">
+  const nuovi = a ? `<section class="sez"><div class="sez-t"><b>Dove metto i nuovi soldi?</b><span>senza vendere niente</span></div><div class="carta">
       <label class="pf-in"><span class="cur">€</span>
         <input type="text" id="calcIn" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Importo da investire"></label>
       <div class="pf-quick" id="calcQuick">${[500,1000,2500,5000,10000].map(q =>
         `<button class="chip rip" data-q="${q}">${q >= 1000 ? (q/1000).toLocaleString("it-IT")+"k" : q}</button>`).join("")}</div>
       <div id="calcRis"></div></div></section>` : ``;
 
-  // ── posizioni
-  const posizioni = pos && pos.lista.length ? `<section class="sez">
-      <div class="sez-t"><b>Posizioni</b><span>${pos.lista.length} titoli · rendimento totale</span></div>
-      <div class="seg" id="posFiltro" style="margin-bottom:10px">${["Tutti","ETF","Azioni"].map(f =>
-        `<button class="${f===filtroPos?"on":""}" data-f="${f}">${f}</button>`).join("")}</div>
-      <div id="posBox">${bloccoPosizioni(pos)}</div></section>` : ``;
-
-  $("portbody").innerHTML = errori + hero + grafico + oggi + allocazione + posizioni;
+  $("portHero").innerHTML = errori + hero;
+  $("portbody").innerHTML = (st.length >= 2 ? cartaAndamento() : "") + (pos && pos.lista.length ? cartaPosizioni(pos) : "") +
+    (a ? cartaComposizione(a) : "") + nuovi + cartaGuadagno();
   sicuro(aggiornaTesta);
+  sicuro(agganciaAndamento); sicuro(agganciaPosizioni); sicuro(agganciaGuadagno);
+  if(a) sicuro(agganciaComposizione);
 
-  if($("oggiModo")) $("oggiModo").onclick = e => {
-    const b = e.target.closest("[data-m]"); if(!b || b.dataset.m===modoOggi) return;
-    modoOggi = b.dataset.m;
-    [...$("oggiModo").children].forEach(c => c.classList.toggle("on", c.dataset.m===modoOggi));
-    $("oggiBox").innerHTML = bloccoOggi(pos);
-  };
-  if($("oggiBox")) $("oggiBox").onclick = e => {
-    if(!e.target.closest('[data-azione="oggi-tutti"]')) return;
-    oggiTutti = !oggiTutti; $("oggiBox").innerHTML = bloccoOggi(pos);
-  };
-
-  if($("periodi")) $("periodi").onclick = e => {
-    const b = e.target.closest("[data-p]"); if(!b) return;
-    periodo = b.dataset.p;
-    [...$("periodi").children].forEach(c => c.classList.toggle("on", c.dataset.p===periodo));
-    graficoStorico();
-  };
-  if($("posFiltro")) $("posFiltro").onclick = e => {
-    const b = e.target.closest("[data-f]"); if(!b) return;
-    filtroPos = b.dataset.f;
-    [...$("posFiltro").children].forEach(c => c.classList.toggle("on", c.dataset.f===filtroPos));
-    $("posBox").innerHTML = bloccoPosizioni(pos);
-  };
   if($("calcIn")){
     $("calcIn").oninput = renderCalcolo;
     $("calcQuick").onclick = e => {
@@ -522,8 +409,6 @@ function renderPortafoglio(){
       renderCalcolo();
     };
   }
-  graficoStorico();
-  graficoAllocazione();
   if(!window.Chart && (st.length >= 2 || a)) $("portbody").insertAdjacentHTML("afterbegin",
     `<div class="err" style="margin:0 0 12px"><span>Non riesco a caricare la libreria dei grafici.</span></div>`);
 }
@@ -564,7 +449,7 @@ function puntini(da, a, t){
 /* le pagine accanto si disegnano in anticipo, così scorrendo si vedono già.
    Si ridisegnano solo se i dati sono cambiati. */
 const prep = [];
-const chiavePag = i => i === PG_PORT ? [port] : i === PG_WEALTH ? [port, typeof tit !== "undefined" ? tit : null, typeof titErrW !== "undefined" ? titErrW : null] : [setStato, setDati];
+const chiavePag = i => i === PG_PORT ? [port, tit] : i === PG_WEALTH ? [port, typeof tit !== "undefined" ? tit : null, typeof titErrW !== "undefined" ? titErrW : null] : [setStato, setDati];
 const fresca = i => !!prep[i] && chiavePag(i).every((x,k) => x === prep[i][k]);
 function rendiPagina(i){
   if(fresca(i)) return;

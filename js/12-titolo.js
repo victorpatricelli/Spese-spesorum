@@ -169,13 +169,13 @@ function renderTitolo(t){
   const po = prezzoOggi(t);
   // confronto col carico solo se sono nella stessa valuta
   const dPz = po && t.pz > 0 && (po.s === "$ ") === (t.valuta === "USD") ? po.v / t.pz - 1 : null;
-  const intero = Math.trunc(valore), cent = Math.round((valore - intero) * 100);
+  const Z = spezza(valore);
   const oggi = t.varOggi != null && isFinite(t.varOggi)
     ? `<span class="pill ${t.varOggi >= 0 ? "good" : "bad"}"><span class="ms">${t.varOggi >= 0 ? "trending_up" : "trending_down"}</span>oggi ${segno(t.varOggi)}${
         t.varOggiPct != null ? " · " + pcs2(t.varOggiPct) : ""}</span>` : ``;
   const hero = `<div class="inch tit-hero">
       <div class="inch-sopra"><span>Valore attuale</span><span>${t.quote.toLocaleString("it-IT")} quote</span></div>
-      <div class="inch-big">€ ${intero.toLocaleString("it-IT")}<small>,${String(cent).padStart(2,"0")}</small></div>
+      <div class="inch-big">€ ${Z.i}<small>,${Z.c}</small></div>
       <div class="pf-chips">
         <span class="pill ${guadagno >= 0 ? "good" : "bad"}"><span class="ms">savings</span>${segno(guadagno)} · ${pcs(pct(guadagno))}</span>${oggi}</div>
       <div class="tit-kv">
