@@ -272,34 +272,49 @@ function apriImpPiano(soloObiettivo){
     }});
 }
 
-/* ── aggancio al Portafoglio ── */
-function disegnaPiano(){
-  if(!port || !$("portbody")) return;
-  let v = $("vrsBox"), p = $("pnBox");
-  if(!v){
-    v = document.createElement("section"); v.className = "sez"; v.id = "vrsBox";
-    const dopo = $("cvStor") && $("cvStor").closest("section.sez");
-    if(dopo) dopo.after(v); else $("portbody").querySelector(".inch") ? $("portbody").querySelector(".inch").after(v) : $("portbody").prepend(v);
-  }
-  if(!p){
-    p = document.createElement("section"); p.className = "sez"; p.id = "pnBox";
-    const dopo = $("calcIn") && $("calcIn").closest("section.sez");
-    if(dopo) dopo.after(p); else v.after(p);
-  }
+/* ── pagina «Wealth» del Portafoglio ── */
+function heroWealth(){
+  const a = port && port.allocazione, pos = port && port.posizioni;
+  const patrimonio = a ? a.totale : pos ? pos.totali.valore : 0;
+  const I = impPiano(), X = proiezione(I, patrimonio);
+  const intero = Math.trunc(patrimonio), cent = Math.round((patrimonio - intero) * 100);
+  const D = versatiMesi();
+  let anno = null, tot = 0;
+  if(D){ anno = Math.floor(D.k1 / 12); for(let k = anno * 12; k <= D.k1; k++) if(D.mesi[k]) tot += D.mesi[k].v; }
+  const quota = X.liberta ? Math.min(1, patrimonio / X.liberta) : 0;
+  return `<div class="inch">
+    <div class="inch-sopra"><span>Patrimonio oggi</span><span>${new Date().getFullYear() - I.nascita} anni</span></div>
+    <div class="inch-big">€ ${intero.toLocaleString("it-IT")}<small style="margin-left:0">,${String(cent).padStart(2,"0")}</small></div>
+    <div class="pf-chips">
+      ${anno ? `<span class="pill ${tot >= 0 ? "good" : "bad"}"><span class="ms">add_card</span>versati nel ${anno} ${segno(tot)}</span>` : ``}
+      <span class="pill neu"><span class="ms">elderly</span>a ${I.pensione} anni ~${eur0(Math.max(0, X.alla.p))}</span></div>
+    <div class="inch-bar"><i style="width:${(quota*100).toFixed(1)}%"></i></div>
+    <div class="inch-righe"><span>Libertà finanziaria <b>${Math.round(quota*100)}%</b></span><span>obiettivo <b>${eur0(X.liberta)}</b></span></div>
+  </div>`;
+}
+
+function disegnaWealth(){
+  const box = $("wealthbody");
+  if(!box || !port) return;
   const vh = cartaVersamenti();
-  v.innerHTML = vh ? `<div class="carta">${vh}</div>` : tit ? `` : `<div class="skel" style="height:190px"></div>`;
-  p.innerHTML = cartaPiano();
-  if($("vrsN")) $("vrsN").onclick = e => { const b = e.target.closest("[data-n]"); if(!b) return; vrsMesi = +b.dataset.n; sicuro(disegnaPiano); };
-  if($("vrsAnelli")) $("vrsAnelli").onclick = e => { const b = e.target.closest("[data-vk]"); if(!b) return; vibra("tap"); vrsSel = +b.dataset.vk; sicuro(disegnaPiano); };
+  const vers = vh ? `<section class="sez"><div class="carta">${vh}</div></section>`
+    : tit || titErrW ? `` : `<section class="sez"><div class="skel" style="height:190px"></div></section>`;
+  const pn = cartaPiano();
+  box.innerHTML = heroWealth() + vers + (pn ? `<section class="sez">${pn}</section>` : ``);
+  sicuro(aggiornaTesta);
+  if($("vrsN")) $("vrsN").onclick = e => { const b = e.target.closest("[data-n]"); if(!b) return; vrsMesi = +b.dataset.n; sicuro(disegnaWealth); };
+  if($("vrsAnelli")) $("vrsAnelli").onclick = e => { const b = e.target.closest("[data-vk]"); if(!b) return; vibra("tap"); vrsSel = +b.dataset.vk; sicuro(disegnaWealth); };
   if($("vrsOb")) $("vrsOb").onclick = () => apriImpPiano(true);
   if($("pnImp")) $("pnImp").onclick = () => apriImpPiano(false);
   graficoPiano();
 }
+const disegnaPiano = () => { if(vista === "port" && pagPort === PG_WEALTH) disegnaWealth(); };
+let titErrW = false;
+const vedeWealth = () => vista === "port" && pagPort === PG_WEALTH;
 
-const renderPortafoglioBase = renderPortafoglio;
-renderPortafoglio = function(){
-  renderPortafoglioBase();
-  sicuro(disegnaPiano);
-  if(!tit || !tit.titoli) caricaTitoli().then(() => { if(vista === "port" && pagPort === PG_PORT) sicuro(disegnaPiano); },
-    () => { const v = $("vrsBox"); if(v) v.remove(); });
-};
+function caricaWealth(){
+  if(port) sicuro(disegnaWealth);
+  else { $("wealthbody").innerHTML = `<div class="skel" style="height:200px"></div><div class="skel" style="height:300px"></div>`; caricaPortafoglio(false, true); }
+  caricaTitoli(!tit).then(() => { if(vedeWealth() && port) sicuro(disegnaWealth); },
+    err => { titErrW = true; if(vedeWealth() && port) sicuro(disegnaWealth); });
+}

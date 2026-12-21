@@ -203,6 +203,7 @@ function ridisegna(){
   if(vista==="year" && stat) renderAnni();
   if(vista==="port" && pagPort===PG_PORT && port) renderPortafoglio();
   if(vista==="port" && pagPort===PG_SETT && setDati) renderSettimana(false);
+  if(vista==="port" && pagPort===PG_WEALTH && port) sicuro(disegnaWealth);
   if(vista==="buy" && acq) renderAcquisto();
   if(typeof titAperto !== "undefined" && titAperto && tit && tit.titoli){ const t = tit.titoli.find(x => x.nome === titAperto); if(t) renderTitolo(t); }
 }

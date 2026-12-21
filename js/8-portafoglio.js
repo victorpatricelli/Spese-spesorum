@@ -23,6 +23,7 @@ function caricaPortafoglio(forza, sottofondo){
   }
   const p = prendi("port", "portafoglio", [], forza && !!port);
   p.then(d => { if(!valida("port", p)) return; vecchi.port = false; port = d; if(vede()) renderPortafoglio();
+      else if(vista === "port" && pagPort === PG_WEALTH && typeof disegnaWealth === "function") sicuro(disegnaWealth);
       if(typeof caricaTitoli === "function") caricaTitoli(true).catch(() => {}); },
     err => {
       if(!valida("port", p)) return;
@@ -515,9 +516,9 @@ function renderPortafoglio(){
    aprire: solo sabato e domenica, una volta per weekend. Qui si chiede lo
    «stato» (non consuma niente) e si apre solo toccando il pulsante.
    Una volta aperto, il riepilogo resta in memoria finché l'app è aperta. */
-const PG_PORT = 0, PG_SETT = 1;
+const PG_PORT = 0, PG_WEALTH = 1, PG_SETT = 2;
 let pagPort = PG_PORT, setStato = null, setDati = null, setMin = 0, chSetPasso = null, chSetSett = null;
-const PAGINE_PORT = ["Tutto il portafoglio", "La settimana"];
+const PAGINE_PORT = ["Tutto il portafoglio", "Wealth", "La settimana"];
 const GIORNI1 = ["L","M","M","G","V","S","D"];
 
 function mostraPaginaPort(){
@@ -527,8 +528,13 @@ function mostraPaginaPort(){
   $("pgDopo").disabled = pagPort === PAGINE_PORT.length - 1;
   $("setbody").hidden = pagPort !== PG_SETT;
   $("portbody").hidden = pagPort !== PG_PORT;
+  $("wealthbody").hidden = pagPort !== PG_WEALTH;
+  // acquisti, dividendi e PAC solo nella pagina del portafoglio
+  $("vaiAcquisto").hidden = $("pfTessere").hidden = pagPort === PG_WEALTH;
   sicuro(aggiornaTesta);
-  if(pagPort === PG_SETT) caricaSettimana(); else caricaPortafoglio();
+  if(pagPort === PG_SETT) caricaSettimana();
+  else if(pagPort === PG_WEALTH) caricaWealth();
+  else caricaPortafoglio();
 }
 function vaiPagina(n){
   if(n === pagPort || n < 0 || n >= PAGINE_PORT.length) return;
