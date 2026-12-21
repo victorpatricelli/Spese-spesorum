@@ -66,9 +66,21 @@ function versatiMesi(){
       else if(!c && p && p.q > 0) f = -p.q * prezzo(p);                   // venduto tutto
       if(Math.abs(f) >= 0.5){ tot += f; pezzi.push({ nome:t.nome, v:f }); }
     });
-    out[k] = { k:k, v:tot, pezzi:pezzi.sort((a, b) => Math.abs(b.v) - Math.abs(a.v)) };
+    out[k] = { k:k, v:tot, pezzi:pezzi.sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), stima:true };
   }
-  return { k0:k0 + 1, k1:k1, mesi:out };
+  // cifre esatte dalla riga «Risparmio Investito» delle schede degli anni, se Titoli.gs le manda
+  const V = tit.versati;
+  let esatti = false;
+  if(V && typeof V === "object"){
+    Object.keys(V).forEach(m => {
+      if(!/^\d{4}-\d{2}$/.test(m) || V[m] == null || V[m] === "") return;
+      const k = kDaM(m), v = Number(V[m]); if(!isFinite(v)) return;
+      out[k] = Object.assign(out[k] || { k:k, pezzi:[] }, { v:v, stima:false });
+      if(k < k0 + 1) k0 = k - 1; if(k > k1) k1 = k;
+      esatti = true;
+    });
+  }
+  return { k0:k0 + 1, k1:k1, mesi:out, esatti:esatti };
 }
 
 /* ── carta 1: anelli ── */
@@ -106,6 +118,7 @@ function cartaVersamenti(){
   const dett = `<div class="vr-det">
       <div class="vr-dt"><b>${MESI[s.k % 12]} ${Math.floor(s.k / 12)}${s.k === oggiK() ? " · in corso" : ""}</b>
         <span class="${s.v >= 0 ? "" : "down-t"}">${Math.abs(s.v) < 0.5 ? "nessun movimento" : segno(s.v)}</span></div>
+      ${s.pezzi.length && D.esatti ? `<div class="cnota" style="margin:2px 0 0">per titolo, stima:</div>` : ``}
       ${s.pezzi.length ? (acq.length ? acq.map(riga).join("") : ``) + (ven.length ? ven.map(riga).join("") : ``)
         : `<div class="cnota" style="margin-top:4px">Nessun acquisto né vendita in questo mese.</div>`}
       ${Math.abs(s.v) >= 0.5 ? `<div class="cnota">${s.v >= ob ? "Obiettivo del mese centrato." : s.v > 0 ? "Mancavano " + eur0(ob - s.v) + " all'obiettivo." : "Mese di vendite: hai tolto più di quanto hai messo."}</div>` : ``}
@@ -120,7 +133,8 @@ function cartaVersamenti(){
       <div><div class="k">Media 12 mesi</div><div class="v">${eur0(media)}</div><div class="d">al mese</div></div>
       <div><div class="k">Centrati</div><div class="v">${centrati}/${ult12.length}</div><div class="d">mesi sopra ${eur0(ob)}</div></div></div>
     ${dett}
-    <div class="cnota">Quote comprate o vendute × prezzo di fine mese, dalle schede degli anni: può scostarsi di qualche euro da «Storico».</div>`;
+    <div class="cnota">${D.esatti ? "Totali dalla riga «Risparmio Investito» delle schede degli anni. Il dettaglio per titolo è una stima: quote comprate o vendute × prezzo di fine mese."
+      : "Stima: quote comprate o vendute × prezzo di fine mese, quindi può scostarsi da «Risparmio Investito»."}</div>`;
 }
 
 /* ── proiezione ── */
