@@ -378,6 +378,22 @@ function bloccoOggi(pos){
   return brd + top + `<div style="margin-top:6px">${righe}</div>`;
 }
 
+/* ── prezzo di una quota oggi ──
+   Valore ÷ quote dal foglio. Per i titoli in dollari lo riporta in $ col
+   cambio EUR/USD del foglio, così si confronta col prezzo di carico. */
+function valutaTitolo(p){
+  if(p.valuta) return p.valuta;
+  const t = typeof tit !== "undefined" && tit && (tit.titoli || []).find(x => x.nome === p.nome);
+  return t ? t.valuta : "";
+}
+function prezzoOggi(p){
+  if(!(p.quote > 0) || !(p.valore > 0)) return null;
+  const e = p.valore / p.quote;
+  const fx = typeof acq !== "undefined" && acq && acq.cambio;
+  return valutaTitolo(p) === "USD" && fx > 0 ? { v: e * fx, s: "$ " } : { v: e, s: "€ " };
+}
+const fmtPrezzo = x => x ? x.s + x.v.toLocaleString("it-IT", {minimumFractionDigits:2, maximumFractionDigits: x.v < 10 ? 3 : 2}) : "";
+
 /* ── posizioni ── */
 function bloccoPosizioni(pos){
   const lista = pos.lista.filter(p => filtroPos==="Tutti" || (filtroPos==="ETF" ? /etf/i.test(p.tipo) : !/etf/i.test(p.tipo)));
@@ -394,7 +410,7 @@ function bloccoPosizioni(pos){
       const oggi = p.varEur != null ? `<span class="pf-oggi">oggi ${segno(p.varEur)}</span>` : ``;
       return `<div class="riga pf-pos" data-tit="${esc(p.nome)}" role="button" tabindex="0" aria-label="Dettagli di ${esc(p.nome)}">${avatar(p)}
         <span class="tx"><div class="t1">${esc(p.nome)}</div>
-          <div class="t2">${p.quote!=null ? p.quote.toLocaleString("it-IT")+" quote" : ""}</div></span>
+          <div class="t2">${[p.quote!=null ? p.quote.toLocaleString("it-IT")+" quote" : "", fmtPrezzo(prezzoOggi(p))].filter(Boolean).join(" · ")}</div></span>
         <span class="dx"><span class="v">${eur0(p.valore)}</span>${pill}${oggi}</span>
         <span class="ms pf-vai" aria-hidden="true">chevron_right</span>
       </div>`;
