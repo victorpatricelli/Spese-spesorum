@@ -189,10 +189,14 @@ const ricDovute = () => { const g = new Date().getDate(); return ricVisibili().f
 const ricTrova = v => ricorrenti.find(r => ricK(r.voce) === ricK(v));
 const ricData = r => { const n = new Date(); return { d: Math.min(r.giorno, n.getDate()), m: n.getMonth()+1, a: n.getFullYear() }; };
 
+let ricCaricate = false;            // vero quando il foglio ha mandato l'elenco di questo mese
 function caricaRicorrenti(){
   if(!ricAttive || !cfg.url || !cfg.pin) return;
   api("ricorrenti", ["lista"]).then(r => {
-    if(r && Array.isArray(r.lista)){ ricorrenti = r.lista; renderRicorrenti(); }
+    if(r && Array.isArray(r.lista)){
+      ricorrenti = r.lista; ricCaricate = true; renderRicorrenti();
+      sicuro(renderQuota); if(typeof renderInArrivo === "function") sicuro(renderInArrivo);
+    }
   }, err => {
     // script non ancora aggiornato: non riprova a ogni apertura
     if(/sconosciuta/i.test(String(err && err.message))) ricAttive = false;
@@ -204,7 +208,7 @@ function renderRicorrenti(){
   const box = $("ricBox"); if(!box) return;
   const g = new Date().getDate();
   const dovute = ricDovute(), poi = ricVisibili().filter(r => r.giorno > g);
-  if(!dovute.length && !poi.length){ box.innerHTML = ""; return; }
+  if(!dovute.length){ box.innerHTML = ""; return; }     // quelle più avanti stanno in «In arrivo»
   const riga = r => {
     const voce = voceDaNome(r.voce);
     const pronta = !!(voce && r.importo > 0 && r.conto && conti.indexOf(r.conto) !== -1);

@@ -22,6 +22,7 @@ function caricaSchede(forza){
     schOra = Date.now();
     if(d && d.uguale && sch){ ricordaDati("sch", sch); return sch; }
     sch = d;
+    if(typeof arrivanoOb === "function") sicuro(arrivanoOb);
     if(schPila.length) disegnaScheda(true);
     sicuro(aggiornaTessere);
     if(typeof datiCambiati === "function") sicuro(datiCambiati);
@@ -427,7 +428,7 @@ function analisiAbbonamenti(){
     const prec = g.length > 1 ? g[g.length-2] : null;
     const cambio = tipo === "mensile" && prec && Math.abs(ult.v - prec.v) >= 0.05 ? ult.v - prec.v : 0;
     const anno = somma(g.filter(e => e.k > K - 12));
-    out.push({ nome:nome, tipo:tipo, ult:ult, prec:prec, prossimo:prossimo, cambio:cambio, anno12:anno, n:g.length,
+    out.push({ nome:nome, tipo:tipo, ult:ult, prec:prec, prossimo:prossimo, giorno:giorno, cambio:cambio, anno12:anno, n:g.length,
       alMese: tipo === "mensile" ? ult.v : tipo === "annuale" ? ult.v / 12 : 0, primary:ult.primary });
   });
   return out.sort((x, y) => y.alMese - x.alMese);
@@ -615,27 +616,15 @@ function renderDividendi(box){
       <div class="nm"><b>Venduti da più di un anno</b><small>${esc(vecchi.slice(0, 4).map(p => p.nome).join(", "))}${vecchi.length > 4 ? "…" : ""}</small></div>
       <div class="vl"><b>${eur0(vecchi.reduce((t, p) => t + p.tot, 0))}</b><small>in tutto</small></div></div>` : ""}</div></section>`;
 
-  // attesi: chi ha almeno due incassi, con l'intervallo tipico fra uno e l'altro
-  const oggi = new Date(); oggi.setHours(0,0,0,0);
-  const attesi = [];
-  lp.forEach(p => {
-    if(p.lista.length < 2 || !posDi(p.nome)) return;
-    const ks = p.lista.map(x => x.k).sort((a, b) => a - b), gap = [];
-    for(let i = 1; i < ks.length; i++) if(ks[i] > ks[i-1]) gap.push(ks[i] - ks[i-1]);
-    if(!gap.length) return;
-    gap.sort((a, b) => a - b);
-    const passo = gap[Math.floor(gap.length / 2)];
-    if(passo > 12) return;
-    const u = p.ult, dt = new Date(+u.d.slice(0,4), +u.d.slice(5,7) - 1 + passo, +u.d.slice(8,10));
-    while(dt < oggi) dt.setMonth(dt.getMonth() + passo);
-    if((dt - oggi) / 864e5 <= 95) attesi.push({ nome:p.nome, quando:dt, n:u.n, passo:passo });
-  });
+  // attesi: stessa stima del calendario (18-agenda.js)
+  const attesi = [], limite = oggiData(); limite.setDate(limite.getDate() + 95);
+  dividendiAttesi().forEach(x => { for(let k = x.k; giornoIn(k, x.g) <= limite; k += x.passo) attesi.push({ nome:x.nome, quando:giornoIn(k, x.g), n:stimaDiv(x, k), passo:x.passo }); });
   attesi.sort((x, y) => x.quando - y.quando);
   const attH = attesi.length ? `<section class="sez"><div class="sez-t"><b>In arrivo</b><span>stima · prossimi 3 mesi</span></div><div class="carta">
       ${attesi.map(x => `<div class="sc-pross"><div class="sc-cal"><small>${MESI3[x.quando.getMonth()]}</small><b>~${x.quando.getDate()}</b></div>
         <div class="nm"><b>${esc(x.nome)}</b><small>${x.passo === 1 ? "ogni mese" : x.passo === 3 ? "ogni trimestre" : x.passo === 6 ? "ogni semestre" : x.passo === 12 ? "ogni anno" : "ogni " + x.passo + " mesi"}</small></div>
         <b class="vl">~${eur(x.n)}</b></div>`).join("")}
-      <div class="cnota">Importo e data dell'ultimo incasso, spostati dell'intervallo tipico.</div></div></section>` : "";
+      <div class="cnota">Importo dello stesso mese dell'anno scorso, se c'è; altrimenti dell'ultimo incasso.</div></div></section>` : "";
 
   const lista = `<section class="sez"><div class="sez-t"><b>Ultimi incassi</b><span>${D.length} in tutto</span></div><div class="carta">
       <div class="tit-dvl">${D.slice(0, schDivTutti ? D.length : 8).map(x => `<div><span class="ms">payments</span><span class="d">${dataLunga(x.d)} · ${esc(x.nome)}</span><b>+${eur(x.n)}</b></div>`).join("")}</div>
@@ -689,14 +678,7 @@ function renderPac(box){
   const ultima = rate[rate.length-1];
   const rataOggi = ultima.righe.reduce((t, x) => t + x.q * (prezzo(x) || x.p), 0);
 
-  // prossima rata: giorno tipico delle ultime, nel mese dopo l'ultima
-  const gg = rate.slice(-3).map(r => +r.d.slice(8,10)).sort((a, b) => a - b);
-  const giorno = gg[Math.floor(gg.length / 2)];
-  const u = new Date(+ultima.d.slice(0,4), +ultima.d.slice(5,7) - 1, 1);
-  const pross = new Date(u.getFullYear(), u.getMonth() + 1, giorno);
-  const oggi = new Date(); oggi.setHours(0,0,0,0);
-  while(pross < oggi) pross.setMonth(pross.getMonth() + 1);
-  const fra = Math.round((pross - oggi) / 864e5);
+  const pross = prossimaRata().d, fra = Math.round((pross - oggiData()) / 864e5);
 
   const hero = `<div class="inch tit-hero">
     <div class="inch-sopra"><span>Versato col PAC</span><span>${rate.length} rat${rate.length === 1 ? "a" : "e"}</span></div>

@@ -76,7 +76,8 @@ function graficoProiezione(r){
   const reale = stato==="futuro" ? lab.map(()=>null) : r.cumulata.map((v,i)=> i<oggi ? v : null);
   // giorno j (1…gg): cumulata[j-1] include già le spese programmate fino a quel giorno
   const proiez = stato==="chiuso" ? null
-    : lab.map((j,i)=> j < Math.max(oggi,1) ? null : r.cumulata[i] + ritmo*(j-oggi));
+    : lab.map((j,i)=> j < Math.max(oggi,1) ? null : r.cumulata[i] + ritmo*(j-oggi) +
+        (r.arrivi||[]).reduce((t,x) => t + (Math.min(gg, Math.max(oggi+1, x.g)) <= j ? x.v : 0), 0));
 
   const sfora = r.tetto && r.proiezione > r.tetto;
   const tinta = sfora ? P.male : P.primario;
@@ -232,12 +233,13 @@ function renderRiepilogo(){
     : stato==="chiuso" ? `<span class="pill good"><span class="ms">savings</span>${eur0(tetto-r.totale)} avanzati</span>`
     : `<span class="pill neu">già impegnati</span>`;
   const progr = r.programmate>0 ? ` Contati anche <b>${eur0(r.programmate)}</b> registrati con data futura.` : "";
-  const alGiorno = r.giorniRimasti > 0 ? r.residuo / r.giorniRimasti : 0;
+  const inArrivo = r.inArrivo || 0;
+  const alGiorno = r.giorniRimasti > 0 ? Math.max(0, r.residuo - inArrivo) / r.giorniRimasti : 0;
   const nota = !tetto ? `Imposta il budget qui sotto per avere il passo, la proiezione e la quota di ogni giorno.`
     : stato==="chiuso" ? `Mese chiuso: budget di ${eur0(tetto)}, ${r.totale>tetto?"superato di":"avanzati"} <b>${eur0(Math.abs(tetto-r.totale))}</b>.`
     : r.residuo < 0 ? `Budget di ${eur0(tetto)} superato di <b>${eur0(-r.residuo)}</b>.` + progr
     : stato==="futuro" ? `Mese futuro: ${eur0(r.totale)} già programmati.`
-    : `Restano <b>${eur0(r.residuo)}</b> per ${r.giorniRimasti} giorni, oggi incluso: <b>${eur0(alGiorno)} al giorno</b>.` + progr;
+    : `Restano <b>${eur0(r.residuo)}</b> per ${r.giorniRimasti} giorni, oggi incluso: <b>${eur0(alGiorno)} al giorno</b>${inArrivo ? `, tolti ${eur0(inArrivo)} di abbonamenti in arrivo` : ""}.` + progr;
   const proiezPct = tetto && stato!=="chiuso" ? r.proiezione/tetto : 0;
   const hero = `<div class="inch">
     <div class="inch-sopra"><span>Speso a ${nomeMese}${r.anno !== new Date().getFullYear() ? " " + r.anno : ""}</span>
@@ -296,7 +298,7 @@ function renderRiepilogo(){
   const notaRitmo = stato==="chiuso" ? "" :
     `Il tratteggio aggiunge <b>${eur0(r.ritmo||0)}</b> per ogni giorno ${stato==="corrente"?"dopo oggi":"del mese"}` +
     (straord.num ? `: il tuo ritmo normale, senza ${straord.num} spes${straord.num===1?"a":"e"} una tantum (${eur0(straord.totale)})` : "") +
-    (r.ritmoStorico!=null && r.giorniTrascorsi<14 ? `; nei primi giorni pesa anche la media dei mesi scorsi (${eur0(r.ritmoStorico)}/giorno)` : "") + ".";
+    (r.ritmoStorico!=null && r.giorniTrascorsi<14 ? `; nei primi giorni pesa anche la media dei mesi scorsi (${eur0(r.ritmoStorico)}/giorno)` : "") + (r.inArrivo ? `, più <b>${eur0(r.inArrivo)}</b> di abbonamenti in arrivo` : "") + ".";
   const legGiorni = `<div class="leg"><span><i style="background:${P.testo3}"></i>spese fatte</span>` +
     (stato==="corrente" ? `<span><i style="background:${P.primario}"></i>oggi</span>` : "") +
     (r.programmate>0 && stato!=="chiuso" ? `<span><i style="background:${P.altro}"></i>con data futura</span>` : "") + `</div>`;

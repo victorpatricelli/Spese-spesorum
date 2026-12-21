@@ -1666,3 +1666,53 @@ body.tsh-aperto{overflow:hidden}
 .rn-gr .tit-grm small{color:var(--ink);opacity:.75}
 .rn-fil > span{white-space:nowrap}
 @media (max-width:379px){.rn-fil > span small{display:none}}
+
+/* ═══════════ Budget, calendario, obiettivi (dicembre 2026) ═══════════ */
+#qcard{cursor:pointer}
+.q-vai{font-size:20px}
+.bg-esiti{display:flex;gap:10px;margin-top:14px}
+.bg-esiti > div{flex:1;min-width:0;background:var(--sheet-2);border-radius:16px;padding:10px 12px}
+.bg-esiti span{display:block;font-size:12px;color:var(--ink-3)}
+.bg-esiti b{font-size:16px;font-weight:600}
+.bg-trk{position:relative;overflow:visible}
+.bg-trk u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.cl-arr{padding-top:6px;padding-bottom:6px;cursor:pointer}
+.cl-p{width:8px;height:8px;border-radius:50%;margin-right:6px}
+.cl-fatto{opacity:.72}
+.cl-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cl-nav b{font-size:16px;font-weight:600}
+.cl-set,.cl-gr{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cl-set small{font-size:12px;color:var(--ink-3);padding-bottom:4px}
+.cl-g{height:46px;border:none;background:none;border-radius:14px;color:var(--ink);font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;cursor:pointer}
+.cl-g b{font-weight:500;font-size:15px;line-height:18px;font-variant-numeric:tabular-nums}
+.cl-g:disabled{cursor:default}
+.cl-g:disabled b{color:var(--ink-3)}
+.cl-g span{display:flex;gap:3px;height:6px}
+.cl-g i{width:6px;height:6px;border-radius:50%}
+.cl-g.prima i{opacity:.5}
+.cl-g.oggi b{color:var(--pri);font-weight:700}
+.cl-g.oggi{box-shadow:inset 0 0 0 1.5px var(--pri)}
+.cl-g.sel{background:var(--hl-s)}
+.cl-g.sel b{color:var(--hl-t)}
+.cl-leg i{width:8px;height:8px;border-radius:50%}
+.cr-tot{display:flex;gap:12px;margin-bottom:10px}
+.cr-tot > div{flex:1;min-width:0}
+.cr-tot span{display:block;font-size:12px;color:var(--ink-3)}
+.cr-tot b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.ob-lib{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink-3);margin-bottom:14px}
+.ob-lib b{color:var(--ink);font-weight:600}.ob-lib .down-t,.ob-lib .down-t b{color:var(--bad)}
+.ob-r{cursor:pointer}
+.ob-r .nm{flex:1;min-width:0}
+.ob-r .nm b .ms{font-size:18px;vertical-align:-3px;margin-right:6px;color:var(--ink-2)}
+.ob-r .giu{color:var(--ink-3)}
+.ob-altro{display:flex;gap:8px;margin-top:12px}
+.ob-altro .campo{flex:1}
+.ob-altro .btn{height:auto;min-width:72px}
+.ob-ic{display:flex;flex-wrap:wrap;gap:8px}
+.ob-ic button{width:44px;height:44px;border-radius:50%;border:none;background:var(--sheet-2);color:var(--ink);cursor:pointer}
+.ob-ic button.on{background:var(--hl-s);color:var(--hl-t)}
+.voce-nota{color:var(--ink-3)}
+#listQ::-webkit-search-cancel-button{display:none}
+.reg-az{display:flex;gap:8px}
+.reg-az .campo{flex:1;min-width:0}
+.reg-az #dupLast{flex:none;width:52px;padding:0;border-radius:50%}

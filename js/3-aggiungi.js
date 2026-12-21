@@ -272,9 +272,8 @@ function paint(){
       `<span><b>${esc(voce.entry)}</b> · ${esc(voce.primary)} › ${esc(voce.secondary)}</span>`
     : `<span>${voci.length ? "Scegli la voce qui sotto" : "Carico le voci…"}</span>`;
 
-  $("vocehint").textContent = !voci.length || voce || cercaAperta ? ""
-    : $("desc").value.trim() ? "Nessuna voce si chiama così: scegline una dall'elenco"
-    : "";
+  $("vocehint").innerHTML = voce && typeof restaCategoria === "function" ? restaCategoria(voce, v)
+    : voci.length && !cercaAperta && $("desc").value.trim() ? `<span class="down-t">Nessuna voce si chiama così: scegline una dall'elenco</span>` : "";
 
   $("fab").disabled = !(v>0 && voce);
   $("pulisci").disabled = !espr && !$("desc").value && !$("note").value;
@@ -332,11 +331,8 @@ function renderQuota(){
     return;
   }
 
-  const g = n.getDate();
-  const oggiE = (mm, dd, aa) => mm === m && dd === g && (aa || a) === a;
-  const spesoOggi =
-    ultime.filter(e => oggiE(e.m, e.d, e.a)).reduce((t,e) => t + (Number(e.v)||0), 0) +
-    coda.filter(c => oggiE(c.spesa.m, c.spesa.d, c.spesa.a)).reduce((t,c) => t + (Number(c.spesa.v)||0), 0);
+  if(typeof contiOggi !== "function") return;                // prima apertura: arriva fra un attimo
+  const C = contiOggi(), spesoOggi = C.oggi;
 
   if(!(tetto > 0)){
     box.innerHTML = `<div class="q-top"><div><div class="q-l">Spesi oggi</div><div class="q-v">${eur(spesoOggi)}</div></div>` +
@@ -345,16 +341,7 @@ function renderQuota(){
     return;
   }
 
-  const rimasti = giorniDelMese(m, a) - g + 1;
-  const quota = Math.max(0, tetto - (tot - spesoOggi)) / rimasti;
-  const resta = quota - spesoOggi;
-  const pct = quota > 0 ? spesoOggi / quota : (spesoOggi > 0 ? 9.99 : 0);
-  const pill = quota <= 0 ? `<span class="pill bad"><span class="ms">block</span>budget finito</span>`
-    : resta >= 0 ? `<span class="pill ${pct>=.8?"warn":"good"}">${eur(resta)} disponibili</span>`
-    : `<span class="pill bad">${eur(-resta)} oltre</span>`;
-  box.innerHTML = `<div class="q-top"><div><div class="q-l">Oggi · quota ${quota > 0 ? eur0(quota) : "€ 0"}</div>` +
-      `<div class="q-v">${eur(spesoOggi)}<small>spesi</small></div></div><div class="q-r">${pill}</div></div>` +
-    barra(pct, stato(pct)) + meseRiga(MESI[m-1]);
+  box.innerHTML = cartaQuota(C, meseRiga(MESI[m-1]));
 }
 $("qcard").addEventListener("click", e => {
   if(e.target.closest('[data-azione="vai-mese"]')) $("nav").querySelector('[data-v="sum"]').click();
@@ -505,6 +492,7 @@ function renderList(){
   $("listQClear").style.display = q ? "" : "none";
   const trova = e => !q || [e.desc, e.primary, e.secondary, e.broker, e.note]
     .some(x => String(x || "").toLowerCase().indexOf(q) !== -1);
+  if(q.length > 1 && typeof cercaOvunque === "function" && haLocale()){ $("list").innerHTML = cercaOvunque(q); return; }
   const filtrate = ultime.filter(trova);
 
   // un'intestazione per giorno ("Oggi", "Ieri", "sab 10 ott") con il totale delle spese mostrate

@@ -365,7 +365,7 @@ function disegnaWealth(){
   const vers = vh ? `<section class="sez"><div class="carta">${vh}</div></section>`
     : tit || titErrW ? `` : `<section class="sez"><div class="skel" style="height:190px"></div></section>`;
   const pn = cartaPiano();
-  box.innerHTML = heroWealth() + cartaPatrimonio() + vers + (pn ? `<section class="sez">${pn}</section>` : ``);
+  box.innerHTML = heroWealth() + cartaObiettivi() + cartaPatrimonio() + vers + (pn ? `<section class="sez">${pn}</section>` : ``);
   sicuro(aggiornaTesta);
   if($("vrsN")) $("vrsN").onclick = e => { const b = e.target.closest("[data-n]"); if(!b) return; vrsMesi = +b.dataset.n; sicuro(disegnaWealth); };
   if($("vrsAnelli")) $("vrsAnelli").onclick = e => { const b = e.target.closest("[data-vk]"); if(!b) return; vibra("tap"); vrsSel = +b.dataset.vk; sicuro(disegnaWealth); };

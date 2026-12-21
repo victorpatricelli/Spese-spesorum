@@ -65,6 +65,7 @@
     <div class="inch quota" id="qcard"></div>
     <div id="walletBox"></div>
     <div id="ricBox"></div>
+    <div id="arrivoBox"></div>
     <div id="errbox"></div>
 
     <div class="foglio" id="foglio" aria-hidden="true"><div class="foglio-in" role="dialog" aria-modal="true" aria-labelledby="foglioTit">
@@ -117,10 +118,10 @@
       <div class="sez-t"><b>Registrate</b><span id="codainfo"></span></div>
       <div class="reg-az">
         <div class="campo coda"><span class="ms">search</span>
-          <input type="search" id="listQ" placeholder="Cerca…" autocomplete="off">
+          <input type="search" id="listQ" placeholder="Cerca in tutte le spese" autocomplete="off">
           <button type="button" class="x rip" id="listQClear" aria-label="Pulisci" style="display:none"><span class="ms">close</span></button>
         </div>
-        <button type="button" class="btn tenue rip" id="dupLast" disabled><span class="ms">content_copy</span>Duplica ultima</button>
+        <button type="button" class="btn tenue rip" id="dupLast" aria-label="Duplica l'ultima spesa" title="Duplica l'ultima spesa" disabled><span class="ms">content_copy</span></button>
       </div>
       <div id="list"><div class="vuoto"><span class="ms">receipt_long</span>Carico dal foglio…</div></div>
       <div class="piede">Categoria e sottocategoria le calcola il foglio partendo dalla voce scelta.</div>
@@ -359,8 +360,11 @@
 <script src="js/11-dividendo.js"></script>
 <script src="js/12-titolo.js"></script>
 <script src="js/13-schede.js"></script>
+<script src="js/18-agenda.js"></script>
 <script src="js/14-locale.js"></script>
 <script src="js/15-piano.js"></script>
 <script src="js/17-rendimento.js"></script>
+<script src="js/19-budget.js"></script>
+<script src="js/20-obiettivi.js"></script>
 </body>
 </html>

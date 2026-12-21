@@ -28,13 +28,13 @@ function righeLocali(){
   return out;
 }
 
-function ritmoStoricoL(R, mese, anno){
+function ritmoStoricoL(R, mese, anno, fissi){
   const ritmi = [];
   let m = mese, a = anno;
   for(let k = 0; k < MESI_STORICO_L; k++){
     m--; if(m < 1){ m = 12; a--; }
     let base = 0, n = 0;
-    R.forEach(r => { if(r.a !== a || r.m !== m || !r.v) return; n++; if(!eStraord(r.v, r.p)) base += r.v; });
+    R.forEach(r => { if(r.a !== a || r.m !== m || !r.v) return; n++; if(!eStraord(r.v, r.p) && !fissi.has(r.desc)) base += r.v; });
     if(n) ritmi.push(base / new Date(a, m, 0).getDate());
   }
   return ritmi.length ? ritmi.reduce((x, y) => x + y, 0) / ritmi.length : null;
@@ -49,6 +49,9 @@ function riepilogoLocale(mese, anno){
   const giorniMese = new Date(anno, mese, 0).getDate();
   const giorniTrascorsi = stato === "corrente" ? oggi.giorno : stato === "chiuso" ? giorniMese : 0;
   const perGiorno = new Array(giorniMese).fill(0), perCategoria = {};
+  // gli abbonamenti non fanno parte del ritmo: si contano uno per uno, alla loro data
+  const fissi = nomiFissi(), arrivo = stato === "chiuso" ? { tot:0, lista:[] } : daArrivare(mese, anno);
+  let fissiAOggi = 0;
   let totale = 0, spesoAOggi = 0, straordAOggi = 0, numStraord = 0, senzaCategoria = 0;
   const mesePrec = mese > 1 ? mese - 1 : 12, annoPrec = mese > 1 ? anno : anno - 1;
   const nelConfronto = d => stato === "chiuso" || d <= giorniTrascorsi;
@@ -60,9 +63,9 @@ function riepilogoLocale(mese, anno){
       totale += r.v; numSpese++;
       if(r.d >= 1 && r.d <= giorniMese) perGiorno[r.d - 1] += r.v;
       if(r.p) perCategoria[r.p] = (perCategoria[r.p] || 0) + r.v; else senzaCategoria += r.v;
-      if(!(r.d > giorniTrascorsi)){ spesoAOggi += r.v; if(eStraord(r.v, r.p)){ straordAOggi += r.v; numStraord++; } }
+      if(!(r.d > giorniTrascorsi)){ spesoAOggi += r.v; if(eStraord(r.v, r.p)){ straordAOggi += r.v; numStraord++; } else if(fissi.has(r.desc)) fissiAOggi += r.v; }
       const voce = { desc:r.desc, valore:r.v, giorno:r.d, primary:r.p || "" };
-      if(!minSpesa || r.v < minSpesa.valore) minSpesa = voce;
+      if(r.v > 0 && (!minSpesa || r.v < minSpesa.valore)) minSpesa = voce;
       if(!maxSpesa || r.v > maxSpesa.valore) maxSpesa = voce;
     } else if(r.a === annoPrec && r.m === mesePrec){
       totalePrec += r.v; if(nelConfronto(r.d)) totalePrecParziale += r.v;
@@ -71,15 +74,15 @@ function riepilogoLocale(mese, anno){
 
   const cumulata = []; let acc = 0; perGiorno.forEach(v => { acc += v; cumulata.push(acc); });
   const media = giorniTrascorsi > 0 ? spesoAOggi / giorniTrascorsi : 0;
-  const ritmoMese = giorniTrascorsi > 0 ? (spesoAOggi - straordAOggi) / giorniTrascorsi : null;
-  const ritmoStorico = stato === "chiuso" ? null : ritmoStoricoL(R, mese, anno);
+  const ritmoMese = giorniTrascorsi > 0 ? (spesoAOggi - straordAOggi - fissiAOggi) / giorniTrascorsi : null;
+  const ritmoStorico = stato === "chiuso" ? null : ritmoStoricoL(R, mese, anno, fissi);
   let ritmo = 0;
   if(stato !== "chiuso"){
     if(ritmoMese === null) ritmo = ritmoStorico || 0;
     else if(ritmoStorico === null) ritmo = ritmoMese;
     else { const peso = Math.min(1, giorniTrascorsi / GIORNI_FIDUCIA); ritmo = peso*ritmoMese + (1-peso)*ritmoStorico; }
   }
-  const proiezione = totale + ritmo * (giorniMese - giorniTrascorsi);
+  const proiezione = totale + ritmo * (giorniMese - giorniTrascorsi) + arrivo.tot;
   const giorniChiusi = stato === "corrente" ? giorniTrascorsi - 1 : giorniTrascorsi;
   let piuCaro = { giorno:0, valore:0 }, giorniZero = 0;
   perGiorno.slice(0, giorniTrascorsi).forEach((v, i) => {
@@ -100,7 +103,8 @@ function riepilogoLocale(mese, anno){
       attuale: stato === "corrente" ? spesoAOggi : totale, precedente: totalePrecParziale, mese: mesePrec, anno: annoPrec },
     senzaCategoria, minSpesa, maxSpesa, numSpese, mediaSpesa: numSpese ? totale / numSpese : 0,
     budget, tetto, residuo: tetto ? tetto - totale : 0,
-    quotaOggi: stato === "corrente" && tetto ? Math.max(0, tetto - (totale - spesoOggi)) / giorniRimasti : 0,
+    quotaOggi: stato === "corrente" && tetto ? Math.max(0, tetto - arrivo.tot - (totale - spesoOggi)) / giorniRimasti : 0,
+    inArrivo: arrivo.tot, arrivi: arrivo.lista.map(x => ({ g:x.d.getDate(), v:x.v, nome:x.nome })),
     locale: true
   };
 }
@@ -158,6 +162,8 @@ function datiCambiati(){
   riep = null; stat = null;
   if(vista === "sum") caricaRiepilogo(); else caricaRiepilogo(true);
   if(vista === "year") caricaAnni();
+  sicuro(renderQuota);
+  if(typeof renderInArrivo === "function") sicuro(renderInArrivo);
 }
 function salvaCopia(){ if(sch){ delete sch._righe; ricordaDati("sch", sch); } }
 
