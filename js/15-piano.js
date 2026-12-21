@@ -13,30 +13,70 @@ let piano = (() => { try{ return JSON.parse(localStorage.getItem(CHIAVE_PIANO)) 
 let vrsMesi = 6, vrsSel = null, chPiano = null;
 const salvaPiano = () => { try{ localStorage.setItem(CHIAVE_PIANO, JSON.stringify(piano)); }catch(e){} };
 
-/* ── impostazioni, con valori di partenza presi dai dati ── */
-function spesaMediaMese(){
+/* ── impostazioni ──
+   Versamento e spesa sono automatici (dalle medie reali) finché non scrivi un
+   numero tuo; il riquadro «tune» ha un interruttore «Automatico» per ognuno.
+   · spesa: media mensile delle spese degli ultimi 12 mesi chiusi (mese in corso escluso)
+   · versamento: media mensile del versato netto degli ultimi 12 mesi chiusi
+     (vendite comprese), dalla riga «Risparmio Investito»; senza dati, l'ultima rata del PAC */
+if(piano.v !== 2){ delete piano.versa; delete piano.spesa; piano.v = 2; salvaPiano(); }
+
+function spesaAuto(){
   if(typeof righeSch !== "function" || !sch || !sch.spese) return null;
   const K = oggiK(), R = righeSch();
-  const v = perMese(R, K - 12, K - 1).filter(x => x > 0);
-  return v.length >= 3 ? v.reduce((t, x) => t + x, 0) / v.length : null;
+  const ult = perMese(R, K - 12, K - 1), prima = perMese(R, K - 24, K - 13);
+  const n = ult.filter(x => x > 0).length;
+  if(n < 3) return null;
+  const media = ult.reduce((t, x) => t + x, 0) / n;
+  const np = prima.filter(x => x > 0).length;
+  const mediaPrima = np >= 6 ? prima.reduce((t, x) => t + x, 0) / np : null;
+  return { v:media, mesi:n, trend: mediaPrima ? media / mediaPrima - 1 : null };
 }
 function rataPac(){
   try{ const r = ratePac(); if(r.length) return r[r.length-1].tot; }catch(e){}
   return null;
 }
+function versaAuto(){
+  const D = versatiMesi();
+  if(D){
+    const K = oggiK(), fine = Math.min(D.k1, K - 1), ini = Math.max(D.k0, fine - 11);
+    const n = fine - ini + 1;
+    if(n >= 6){
+      let tot = 0; for(let k = ini; k <= fine; k++) tot += D.mesi[k] ? D.mesi[k].v : 0;
+      let totP = 0, nP = 0; for(let k = Math.max(D.k0, ini - 12); k < ini; k++){ totP += D.mesi[k] ? D.mesi[k].v : 0; nP++; }
+      return { v:Math.max(0, tot / n), mesi:n, esatti:D.esatti, fonte:"media", trend: nP >= 6 && totP > 0 ? (tot / n) / (totP / nP) - 1 : null };
+    }
+  }
+  const r = rataPac();
+  return r ? { v:r, mesi:0, fonte:"pac" } : null;
+}
 function impPiano(){
-  const spesa = spesaMediaMese(), rata = rataPac();
+  const sp = spesaAuto(), vs = versaAuto();
+  const tondo = x => Math.round(x / 10) * 10;
   return {
     obiettivo: piano.obiettivo || 1000,
     nascita:   piano.nascita   || 2002,
-    versa:     piano.versa != null ? piano.versa : Math.round((rata || 900) / 10) * 10,
+    versa:     piano.versa != null ? piano.versa : tondo(vs ? vs.v : 900),
     rend:      piano.rend != null ? piano.rend : 4,
     pensione:  piano.pensione  || 67,
-    spesa:     piano.spesa     || Math.round((spesa || 1000) / 10) * 10,
+    spesa:     piano.spesa != null ? piano.spesa : tondo(sp ? sp.v : 1000),
     entrate:   piano.entrate != null ? piano.entrate : 0,
-    autoSpesa: !piano.spesa && spesa != null,
-    autoVersa: piano.versa == null && rata != null
+    autoSpesa: piano.spesa == null, autoVersa: piano.versa == null,
+    infoSpesa: sp, infoVersa: vs
   };
+}
+const trendTxt = t => t == null ? "" : " · " + (Math.abs(t) < 0.03 ? "stabile" : (t > 0 ? "in aumento del " : "in calo del ") + Math.round(Math.abs(t) * 100) + "%") + " sui 12 mesi prima";
+function fonteVersa(I){
+  const x = I.infoVersa;
+  if(!I.autoVersa) return "valore tuo";
+  if(!x) return "nessun dato: valore di partenza";
+  return x.fonte === "pac" ? "ultima rata del PAC (mancano i dati mese per mese)"
+    : "media degli ultimi " + x.mesi + " mesi, vendite comprese" + (x.esatti ? "" : " (stima)") + trendTxt(x.trend);
+}
+function fonteSpesa(I){
+  const x = I.infoSpesa;
+  if(!I.autoSpesa) return "valore tuo";
+  return x ? "media delle tue spese negli ultimi " + x.mesi + " mesi" + trendTxt(x.trend) : "nessun dato: valore di partenza";
 }
 
 /* ── versato netto mese per mese, dai titoli ── */
@@ -192,7 +232,7 @@ function cartaPiano(){
       <div><span>Poi prelevi al mese</span><b>${eur0(X.prelievo)}</b></div>
       <div class="tot"><span>I risparmi durano fino al</span><b class="${X.finito ? "down-t" : "up-t"}">${dura}</b></div>
     </div>
-    <button type="button" class="vr-ob rip" id="pnImp" style="margin-top:12px"><span>Hai ${etaOra} anni · versi ${eur0(I.versa)}/mese · ${String(I.rend).replace(".", ",")}% l'anno</span><span class="ms">tune</span></button>
+    <button type="button" class="vr-ob rip" id="pnImp" style="margin-top:12px"><span>Versi ${eur0(I.versa)}/mese${I.autoVersa ? " (media reale)" : ""} · spendi ${eur0(I.spesa)}/mese${I.autoSpesa ? " (media reale)" : ""} · ${String(I.rend).replace(".", ",")}% l'anno · ${etaOra} anni</span><span class="ms">tune</span></button>
     <div class="cnota">Rendimento reale, cioè già al netto dell'inflazione: tutti gli importi sono in euro di oggi. Patrimonio di partenza: ${eur0(patrimonio)} (con la liquidità).</div>
   </div>`;
 }
@@ -242,22 +282,46 @@ function apriImpPiano(soloObiettivo){
       sub: soloObiettivo ? "Quanto vuoi investire ogni mese" : "Restano su questo telefono" }),
     corpo: box => {
       const I = impPiano();
-      const campi = soloObiettivo ? [["obiettivo", "Obiettivo di versamento al mese", "€", I.obiettivo, ""]] : [
-        ["nascita", "Anno di nascita", "", I.nascita, ""],
-        ["versa", "Versi ogni mese fino alla pensione", "€", I.versa, I.autoVersa ? "proposto dall'ultima rata del PAC" : ""],
-        ["rend", "Rendimento reale all'anno", "%", I.rend, "dopo l'inflazione: 3–5% è prudente per un portafoglio azionario"],
-        ["pensione", "Età della pensione", "anni", I.pensione, ""],
-        ["spesa", "Spesa al mese in pensione", "€", I.spesa, I.autoSpesa ? "proposta dalla tua media degli ultimi 12 mesi" : ""],
-        ["entrate", "Pensione pubblica o altre entrate al mese", "€", I.entrate, "si tolgono dai prelievi"]];
-      box.innerHTML = `<div class="carta pn-form">${campi.map(c => `<label class="pn-c"><span>${c[1]}</span>
-          <span class="pn-in"><input type="text" inputmode="decimal" data-k="${c[0]}" value="${String(c[3]).replace(".", ",")}" autocomplete="off">${c[2] ? `<i>${c[2]}</i>` : ``}</span>
-          ${c[4] ? `<small>${c[4]}</small>` : ``}</label>`).join("")}</div>
+      // [chiave, etichetta, unità, valore, nota, automatico?]
+      const campi = soloObiettivo ? [["obiettivo", "Obiettivo di versamento al mese", "€", I.obiettivo, "", null]] : [
+        ["versa", "Versi ogni mese fino alla pensione", "€", I.versa, fonteVersa(I), I.autoVersa],
+        ["spesa", "Spesa al mese in pensione", "€", I.spesa, fonteSpesa(I), I.autoSpesa],
+        ["rend", "Rendimento reale all'anno", "%", I.rend, "dopo l'inflazione: 4% è la media di lungo periodo di un portafoglio azionario globale", null],
+        ["pensione", "Età della pensione", "anni", I.pensione, "", null],
+        ["entrate", "Pensione pubblica o altre entrate al mese", "€", I.entrate, "si tolgono dai prelievi", null],
+        ["nascita", "Anno di nascita", "", I.nascita, "", null]];
+      const auto = {};
+      box.innerHTML = `<div class="carta pn-form">${campi.map(c => { if(c[5] != null) auto[c[0]] = c[5];
+        return `<label class="pn-c"><span class="pn-et">${c[1]}${c[5] != null ? `<button type="button" class="pn-auto${c[5] ? " on" : ""}" data-auto="${c[0]}"><span class="ms">${c[5] ? "auto_mode" : "edit"}</span>${c[5] ? "Automatico" : "Manuale"}</button>` : ``}</span>
+          <span class="pn-in"><input type="text" inputmode="decimal" data-k="${c[0]}" value="${String(c[3]).replace(".", ",")}" autocomplete="off"${c[5] ? " readonly" : ""}>${c[2] ? `<i>${c[2]}</i>` : ``}</span>
+          ${c[4] ? `<small data-nota="${c[0]}">${c[4]}</small>` : ``}</label>`; }).join("")}</div>
         <button type="button" class="cta rip sc-largo" id="pnSalva" style="margin-top:14px"><span class="ms">check</span><span>Salva</span></button>
-        ${soloObiettivo ? `` : `<button type="button" class="btn testo rip sc-largo" id="pnReset" style="margin-top:6px">Torna ai valori proposti</button>`}`;
+        ${soloObiettivo ? `` : `<button type="button" class="btn testo rip sc-largo" id="pnReset" style="margin-top:6px">Tutto automatico e valori di partenza</button>`}`;
+      // interruttore Automatico / Manuale
+      box.querySelectorAll("[data-auto]").forEach(b => b.onclick = e => {
+        e.preventDefault();
+        const k = b.dataset.auto, inp = box.querySelector(`[data-k="${k}"]`), nota = box.querySelector(`[data-nota="${k}"]`);
+        auto[k] = !auto[k]; vibra("tap");
+        b.classList.toggle("on", auto[k]);
+        b.innerHTML = `<span class="ms">${auto[k] ? "auto_mode" : "edit"}</span>${auto[k] ? "Automatico" : "Manuale"}`;
+        if(auto[k]){
+          const J = Object.assign({}, I, k === "versa" ? { autoVersa:true } : { autoSpesa:true });
+          const v = k === "versa" ? Math.round((I.infoVersa ? I.infoVersa.v : 900) / 10) * 10 : Math.round((I.infoSpesa ? I.infoSpesa.v : 1000) / 10) * 10;
+          inp.value = String(v); inp.readOnly = true;
+          if(nota) nota.textContent = k === "versa" ? fonteVersa(J) : fonteSpesa(J);
+        } else { inp.readOnly = false; inp.focus(); if(nota) nota.textContent = "valore tuo: resta fisso"; }
+      });
+      // scrivere un numero in un campo automatico lo rende manuale
+      box.querySelectorAll("[data-k]").forEach(i => i.addEventListener("focus", () => {
+        const b = box.querySelector(`[data-auto="${i.dataset.k}"]`);
+        if(b && auto[i.dataset.k]) b.click();
+      }));
       $("pnSalva").onclick = () => {
         box.querySelectorAll("[data-k]").forEach(i => {
+          const k = i.dataset.k;
+          if(auto[k]){ delete piano[k]; return; }
           const v = parseFloat(String(i.value).replace(/\./g, "").replace(",", "."));
-          if(isFinite(v) && v >= 0) piano[i.dataset.k] = v;
+          if(isFinite(v) && v >= 0) piano[k] = v;
         });
         if(piano.nascita && (piano.nascita < 1920 || piano.nascita > new Date().getFullYear())) delete piano.nascita;
         if(piano.pensione && piano.pensione < 30) delete piano.pensione;
@@ -266,7 +330,8 @@ function apriImpPiano(soloObiettivo){
         chiudiScheda(() => sicuro(disegnaPiano));
       };
       if($("pnReset")) $("pnReset").onclick = () => {
-        piano = piano.obiettivo ? { obiettivo:piano.obiettivo } : {};
+        piano = { v:2, obiettivo:piano.obiettivo };
+        if(!piano.obiettivo) delete piano.obiettivo;
         salvaPiano(); chiudiScheda(() => sicuro(disegnaPiano));
       };
     }});

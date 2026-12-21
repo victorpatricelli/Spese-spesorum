@@ -1596,3 +1596,8 @@ body.tsh-aperto{overflow:hidden}
 .pn-in input:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .pn-in i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--ink-3);font-size:14px}
 .pn-o b .ms{font-size:28px;color:var(--pri)}
+.pn-et{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.pn-auto{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--rule-2);background:var(--sheet);color:var(--ink-2);font:inherit;font-size:12px;font-weight:600;cursor:pointer;flex:none}
+.pn-auto .ms{font-size:16px}
+.pn-auto.on{background:var(--good-s);border-color:transparent;color:var(--on-good-s)}
+.pn-in input[readonly]{background:var(--sheet-2);border-color:transparent}
