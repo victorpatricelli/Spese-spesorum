@@ -4,67 +4,43 @@
    conferme precedenti. Qui: ✓ registra subito (se voce e conto sono noti),
    tocco sulla riga = compila il modulo per controllare, ✕ = scarta. */
 const walletInCoda = id => coda.some(c => c.spesa && c.spesa.walletId === id);
-/* Voce proposta per un pagamento di Wallet, in quest'ordine:
-   1) quella che hai già confermato per lo stesso esercente (arriva dal foglio);
-   2) parole chiave dei negozi (CRF → carrefour, Eni → benzina, Atac → metro…);
-   3) il nome di una tua voce dentro l'esercente ("Conad City" → conad).
-   Le 2) e 3) sono solo proposte: compaiono con «proposta» e le confermi tu. */
-const PAROLE_CHIAVE = [
-  [/\bprime video\b|\bamazon prime\b/, "prime"],
-  [/\buber ?eats\b|\bglovo\b|\bdeliveroo\b|\bjust ?eat\b/, "delivery"],
-  [/\b(crf|carrefour)\b/, "carrefour"],
-  [/\bconad\b/, "conad"],
-  [/\bcoop\b/, "coop"],
-  [/\bnatura ?si\b/, "natura si"],
-  [/\b(lidl|eurospin|todis|pam|esselunga|despar|ins|md|penny|tuodi|elite|sigma|crai|simply|famila|aldi|tigre|carrefour express)\b/, "alimentari"],
-  [/\bmacelleri/, "macelleria"],
-  [/\b(eni|enilive|agip|q8|ip|tamoil|esso|api|shell|repsol|carburant\w*|distributor\w*)\b/, "benzina"],
-  [/\b(autostrad\w*|telepass|pedagg\w*)\b/, "autostrada"],
-  [/\b(easypark|parchegg\w*|parking|saba|apcoa|mycicero)\b/, "parcheggio"],
-  [/\b(atac|cotral|metro|metropolitana)\b/, "metro"],
-  [/\b(trenitalia|italo|ntv|frecciarossa)\b/, "treno"],
-  [/\b(flixbus|itabus|clickbus)\b/, "clickbus"],
-  [/\b(uber|free ?now|itaxi|taxi|bolt|wetaxi)\b/, "taxi"],
-  [/\b(ryanair|easyjet|wizz\w*|ita airways|vueling|volotea|aeroport\w*)\b/, "aereo"],
-  [/\b(booking|airbnb|hotel|albergo)\b/, "hotel"],
-  [/\b(farmaci\w*|parafarmaci\w*|pharma\w*)\b/, "farmacia"],
-  [/\b(mc ?donald\w*|burger king|kfc|pizzeri\w*|ristorant\w*|trattori\w*|osteri\w*|sushi|poke|kebab|trapizzino)\b/, "ristorante"],
-  [/\bpasticc\w*/, "pasticceria"],
-  [/\b(bar|caffe|cafe|coffee|tabacchi|tabaccheria)\b/, "bar"],
-  [/\b(decathlon|palestr\w*|fitness|gym|mcfit|virgin active)\b/, "palestra"],
-  [/\b(zara|h&m|primark|bershka|uniqlo|ovs|nike|adidas|foot ?locker|zalando)\b/, "shopping"],
-  [/\b(amazon|amzn)\w*/, "amazon"],
-  [/\b(acqua ?& ?sapone|tigota|sephora|douglas|kiko|profumeri\w*|dm)\b/, "igiene"],
-  [/\b(ikea|leroy merlin|brico\w*|jysk)\b/, "arredamento"],
-  [/\b(mediaworld|unieuro|euronics|trony|apple store)\b/, "tech"],
-  [/\b(feltrinelli|mondadori|librer\w*)\b/, "libri"],
-  [/\b(cinema|uci|the space|ticketone|vivaticket)\b/, "svago"],
-  [/\b(universit\w*|sapienza|uniroma\w*|roma ?tre|tor vergata)\b/, "università"],
-  [/\bspotify\b/, "spotify"], [/\bdisney\b/, "disney"], [/\bperplexity\b/, "perplexity"],
-  [/\bgoogle\b/, "google"], [/\bvodafone\b/, "telefono"], [/\bho ?mobile\b/, "telefono"],
-  [/\b(onedrive|microsoft)\b/, "onedrive"], [/\bgetquin\b/, "getquin"],
-];
-// voci troppo generiche per cercarle dentro il nome di un negozio
-const VOCI_GENERICHE = ["roma","milano","altro","weekend","vacanze","studio","svago",
-  "tech","regalo","tv","affitto","commissioni","telefono","internet","luce","igiene","giochi"];
-const normEsercente = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
-  .replace(/['’`]/g, "").replace(/[^a-z0-9&]+/g, " ").trim();
-const voceDaNome = e => voci.find(v => v.entry.toLowerCase() === String(e).toLowerCase()) || null;
-function indovinaVoce(esercente){
-  const n = normEsercente(esercente);
-  if(!n) return null;
-  for(const [re, entry] of PAROLE_CHIAVE){
-    if(re.test(n)){ const v = voceDaNome(entry); if(v) return v; }
-  }
-  const esc_ = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const candidate = voci.filter(v => {
-    const e = normEsercente(v.entry);
-    return e.length >= 3 && VOCI_GENERICHE.indexOf(e) === -1 && new RegExp("\\b" + esc_(e) + "\\b").test(n);
-  }).sort((a, b) => b.entry.length - a.entry.length);
-  return candidate[0] || null;
+/* Voce proposta per un pagamento: la calcola proponiVoce (js/16-proposte.js,
+   uguale a Proposte.gs nel foglio) dalle conferme passate. Si ricalcola a ogni
+   conferma: confermi il primo pagamento di un viaggio come «weekend» e i
+   successivi vengono proposti come weekend.
+   walletStoria = pagamenti già confermati { es, voce, imp, t }, dal foglio
+   (ricordati anche offline) più quelli confermati qui e non ancora inviati. */
+const CHIAVE_WSTORIA = "spese-wstoria";
+let walletStoria = (() => { try { return JSON.parse(localStorage.getItem(CHIAVE_WSTORIA)) || []; } catch(e){ return []; } })();
+const walletScelta = {};   // voce scelta a mano fra le alternative, per id
+function impostaStoria(st){
+  if(!Array.isArray(st)) return;
+  walletStoria = st;
+  try{ localStorage.setItem(CHIAVE_WSTORIA, JSON.stringify(st)); }catch(e){}
 }
-const walletImparata = w => !!w.voce && !!voceDaNome(w.voce);
-const walletVoce = w => (walletImparata(w) ? voceDaNome(w.voce) : indovinaVoce(w.esercente));
+const walletT = w => w.t || new Date(w.a, w.m - 1, w.d, ...String(w.ora || "12:00").split(":").map(Number)).getTime();
+const voceDaNome = e => voci.find(v => v.entry.toLowerCase() === String(e).toLowerCase()) || null;
+function storiaConCoda(){
+  const ids = new Set(walletStoria.map(r => r.id).filter(Boolean));
+  const qui = coda.filter(c => c.spesa && c.spesa.walletId && !ids.has(c.spesa.walletId)).map(c => ({
+    id: c.spesa.walletId, es: c.spesa.esercente || String(c.spesa.note || "").split(" · ")[0],
+    voce: c.spesa.desc, imp: c.spesa.lordo || c.spesa.v, t: c.spesa.t || 0 }));
+  return walletStoria.concat(qui).sort((x, y) => (x.t || 0) - (y.t || 0));
+}
+const MOTIVI = { "esercente": "come le altre volte", "parole": "dal nome", "parole simili": "nome simile",
+  "viaggio": "sei in viaggio", "importo e ora": "importo e ora simili" };
+let propCache = null;
+function propostaWallet(w){
+  if(!propCache) propCache = { storia: storiaConCoda(), r: {} };
+  if(!propCache.r[w.id]) propCache.r[w.id] = proponiVoce(propCache.storia, { es: w.esercente, imp: w.importo, t: walletT(w) }, voci);
+  return propCache.r[w.id];
+}
+function walletVoce(w){
+  if(walletScelta[w.id]) return voceDaNome(walletScelta[w.id]);
+  const p = propostaWallet(w);
+  return p.voce ? voceDaNome(p.voce) : null;
+}
+const walletSicura = w => !walletScelta[w.id] && propostaWallet(w).sicura;
 /* Cashback per conto: l'importo registrato è già al netto (es. { "Conto": 0.015 } = 1,5%).
    Trading 212 ha tolto il cashback (dic 2026): nessun conto ne ha più. */
 const CASHBACK = {};
@@ -74,6 +50,8 @@ const walletNota = w => (w.esercente || "") +
   (walletCb(w) ? " · cashback " + it(walletCb(w)*100).replace(/,?0+$/, "") + "% su " + it(w.importo) : "");
 
 function renderWallet(){
+  propCache = null;
+  if(ricorrenti.length) sicuro(renderRicorrenti);   // una ricorrente arrivata da Wallet sparisce
   sicuro(aggiornaBadge);
   const box = $("walletBox"); if(!box) return;
   const lista = wallet.filter(w => !walletInCoda(w.id));
@@ -87,18 +65,33 @@ function renderWallet(){
         (voce ? icona(voce.primary)
               : `<span class="qd" style="background:${P.altro}"><span class="ms f">contactless</span></span>`) +
         `<span class="tx"><div class="t1">${esc(w.esercente || "Pagamento")}</div>
-          <div class="t2">${w.d}/${w.m} · ${voce ? esc(voce.entry) + (walletImparata(w) ? "" : " (proposta)") : "voce da scegliere"} · ${esc(w.conto || w.carta || "conto?")}${walletCb(w) ? " · cashback" : ""}</div></span>
+          <div class="t2">${w.d}/${w.m} · ${voce ? esc(voce.entry) + (walletSicura(w) || walletScelta[w.id] ? "" : " · " + MOTIVI[propostaWallet(w).motivo]) : "voce da scegliere"} · ${esc(w.conto || w.carta || "conto?")}${walletCb(w) ? " · cashback" : ""}</div>${altHtml(w)}</span>
         <span class="v">${w.importo != null ? it(walletNetto(w)) : "?"}</span>` +
         (pronta ? `<button type="button" class="tondo ok rip" data-ok="${esc(w.id)}" aria-label="Registra"><span class="ms">check</span></button>` : "") +
         `<button type="button" class="tondo rip" data-no="${esc(w.id)}" aria-label="Scarta"><span class="ms">close</span></button></div>`;
     }).join("") + `</div>`;
 }
 
+/* Le altre voci possibili sotto un pagamento non sicuro: un tocco la sceglie (poi ✓). */
+function altHtml(w){
+  if(walletSicura(w)) return "";
+  const p = propostaWallet(w), att = walletVoce(w);
+  // se la proposta è solo un'ipotesi (importo e ora) le alternative valgono quanto lei; altrimenti solo quelle forti
+  const debole = p.motivo === "importo e ora";
+  const tutte = [p.voce].concat(p.alternative.filter(a => debole || a.forza >= 0.25).map(a => a.voce))
+    .filter(v => v && (!att || v !== att.entry));
+  if(!tutte.length) return "";
+  return `<div class="w-alt">${tutte.slice(0, 3).map(v => `<button type="button" class="w-chip rip" data-wid="${esc(w.id)}" data-wv="${esc(v)}">${esc(v)}</button>`).join("")}</div>`;
+}
+
 function caricaWallet(){
   google.script.run
-    .withSuccessHandler(l => { if(Array.isArray(l)){ wallet = l; renderWallet(); } })
+    .withSuccessHandler(l => {
+      if(Array.isArray(l)){ wallet = l; renderWallet(); }                      // foglio non ancora aggiornato
+      else if(l && Array.isArray(l.lista)){ impostaStoria(l.storia); wallet = l.lista; renderWallet(); }
+    })
     .withFailureHandler(() => {})
-    .daConfermare(getAnno());
+    .daConfermare(getAnno(), true);
 }
 
 /* Data della spesa sulle rotelle; se cambia il mese ricarica i totali di quel mese. */
@@ -133,7 +126,8 @@ function confermaWallet(id){
   const cid = Date.now() + "-" + Math.random().toString(36).slice(2,7);
   coda.push({ id: cid, stato: "attesa", primary: voce.primary, secondary: voce.secondary,
     spesa: { idem: cid, a: w.a, m: w.m, d: w.d, desc: voce.entry, v: walletNetto(w),
-             broker: w.conto, note: walletNota(w), walletId: w.id } });
+             broker: w.conto, note: walletNota(w), walletId: w.id,
+             esercente: w.esercente, lordo: w.importo, t: walletT(w) } });
   salvaCoda();
   if(walletCorrente === id) walletCorrente = null;
   if(w.m === parseInt($("mm").value,10) && w.a === getAnno()) totali.totale = (totali.totale||0) + walletNetto(w);
@@ -159,6 +153,8 @@ async function scartaPagamento(id){
 }
 
 $("walletBox").onclick = e => {
+  const ch = e.target.closest("[data-wv]");
+  if(ch){ vibra("tap"); walletScelta[ch.dataset.wid] = ch.dataset.wv; renderWallet(); return; }
   const ok = e.target.closest("[data-ok]"), no = e.target.closest("[data-no]"), riga = e.target.closest("[data-w]");
   if(no){ scartaPagamento(no.dataset.no); return; }
   if(ok){ confermaWallet(ok.dataset.ok); return; }
@@ -181,7 +177,14 @@ const ricInCoda = r => {
   return coda.some(c => c.spesa && ricK(c.spesa.desc) === ricK(r.voce) &&
     c.spesa.m === n.getMonth()+1 && c.spesa.a === n.getFullYear());
 };
-const ricVisibili = () => ricorrenti.filter(r => !ricInCoda(r));
+// già arrivata da Wallet questo mese (è fra i pagamenti da confermare): non la ripropongo
+const ricDaWallet = r => {
+  const n = new Date();
+  return wallet.some(w => w.m === n.getMonth()+1 && w.a === n.getFullYear() && !walletInCoda(w.id) &&
+    w.importo > 0 && Math.abs(w.importo - r.importo) <= Math.max(1, 0.15 * r.importo) &&
+    ricK((walletVoce(w) || {}).entry) === ricK(r.voce));
+};
+const ricVisibili = () => ricorrenti.filter(r => !ricInCoda(r) && !ricDaWallet(r));
 const ricDovute = () => { const g = new Date().getDate(); return ricVisibili().filter(r => r.giorno <= g); };
 const ricTrova = v => ricorrenti.find(r => ricK(r.voce) === ricK(v));
 const ricData = r => { const n = new Date(); return { d: Math.min(r.giorno, n.getDate()), m: n.getMonth()+1, a: n.getFullYear() }; };
@@ -207,7 +210,7 @@ function renderRicorrenti(){
     const pronta = !!(voce && r.importo > 0 && r.conto && conti.indexOf(r.conto) !== -1);
     return `<div class="riga" data-r="${esc(r.voce)}" role="button" tabindex="0">` + icona(r.primary) +
       `<span class="tx"><div class="t1">${esc(r.voce)}</div>
-        <div class="t2">${r.giorno <= g ? "di solito il " + r.giorno : "attesa il " + r.giorno} · ${esc(r.conto || "conto?")}</div></span>
+        <div class="t2">${r.giorno <= g ? (r.giornoFonte === "notifica" ? "addebito il " : "di solito il ") + r.giorno : "attesa il " + r.giorno} · ${esc(r.conto || "conto?")}${r.prima ? " · prima " + it(r.prima) : ""}</div></span>
       <span class="v">${it(r.importo)}</span>` +
       (pronta ? `<button type="button" class="tondo ok rip" data-rok="${esc(r.voce)}" aria-label="Registra"><span class="ms">check</span></button>` : "") +
       `<button type="button" class="tondo rip" data-rno="${esc(r.voce)}" aria-label="Salta"><span class="ms">close</span></button></div>`;

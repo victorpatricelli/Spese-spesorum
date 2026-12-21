@@ -55,6 +55,9 @@ $("fab").onclick = () => {
             desc: voce.entry, v: v, broker: broker, note: $("note").value.trim(),
             walletId: walletCorrente || undefined }
   });
+  // per le proposte dei prossimi pagamenti (anche prima che il foglio risponda)
+  const wc = walletCorrente && wallet.find(x => x.id === walletCorrente);
+  if(wc) Object.assign(coda[coda.length-1].spesa, { esercente: wc.esercente, lordo: wc.importo, t: walletT(wc) });
   coda[coda.length-1].spesa.idem = coda[coda.length-1].id;
   walletCorrente = null; renderWallet();
   salvaCoda();
@@ -169,6 +172,7 @@ function refresh(){
       // ogni spesa ricorda l'anno (cioè la scheda) da cui viene: serve per annullarla
       ultime=(st.ultime||[]).map(e => Object.assign({a: anno}, e));
       if(st.conti && st.conti.length){ conti = st.conti; renderConti(); }
+      if(Array.isArray(st.walletStoria)) impostaStoria(st.walletStoria);
       if(Array.isArray(st.wallet)){ wallet = st.wallet; renderWallet(); }
       caricaRicorrenti();
       // voci e conti ricordati: servono per registrare spese anche offline

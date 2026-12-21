@@ -1542,56 +1542,12 @@ body.tsh-aperto{overflow:hidden}
 .sc-bardiv .sc-somma{z-index:2;padding:0 2px;background:var(--sheet);border-radius:4px;left:-4px;right:-4px;width:max-content;margin:0 auto}
 .sc-bardiv > div.sel .sc-somma{background:var(--sheet-2)}
 
-/* ═══════════ CHIEDI (15-chiedi.js) ═══════════ */
+/* barra in alto: pulsanti a destra */
 .t-dx{display:flex;gap:8px;align-items:center;flex:0 0 auto}
-.ai-btn{background:linear-gradient(135deg,#4285F4,#9B72CB 55%,#D96570);color:#fff}
-.ai-btn .ms{color:#fff}
-.ai-av{background:linear-gradient(135deg,#4285F4,#9B72CB 55%,#D96570)}
-.ai-sh .tsh-in{display:flex;flex-direction:column;height:calc(100dvh - 24px - env(safe-area-inset-top));padding-bottom:0}
-.ai-sh .tsh-t .ico-btn + .ico-btn{margin-left:-4px}
-#aiChat{flex:1;padding:6px 0 16px;display:flex;flex-direction:column;gap:10px}
-.ai-msg{max-width:88%;font-size:15px;line-height:21px;animation:entra .3s var(--ease-emph) both}
-.ai-msg.tu{align-self:flex-end;background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:20px 20px 6px 20px;white-space:normal;word-break:break-word}
-.ai-msg.lui{align-self:flex-start;max-width:100%;width:100%}
-.ai-msg.lui p{margin:0 0 8px}
-.ai-msg.lui p:last-child{margin-bottom:0}
-.ai-msg.lui ul{margin:4px 0 8px;padding-left:20px}
-.ai-msg.lui li{margin:3px 0}
-.ai-msg.lui b{font-weight:650}
-.ai-msg.err{color:var(--bad);background:var(--bad-s);padding:10px 14px;border-radius:16px}
-.ai-pensa{display:flex;align-items:center;gap:5px;color:var(--ink-3);font-size:13.5px}
-.ai-pensa i{width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,#4285F4,#D96570);animation:puls 1s infinite}
-.ai-pensa i:nth-child(2){animation-delay:.15s}.ai-pensa i:nth-child(3){animation-delay:.3s}
-.ai-pensa span{margin-left:6px}
-.ai-card{margin-top:10px;background:var(--sheet);border-radius:20px;padding:14px;border:1px solid var(--rule)}
-.ai-card-t{display:flex;align-items:center;gap:12px}
-.ai-card-t > div{flex:1;min-width:0}
-.ai-card-t b{display:block;font-size:15.5px;font-weight:600}
-.ai-card-t small{display:block;font-size:12px;color:var(--ink-3)}
-.ai-imp{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ai-kv{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px;color:var(--ink-2)}
-.ai-kv span{display:inline-flex;align-items:center;gap:5px}
-.ai-kv .ms{font-size:16px;color:var(--ink-3)}
-.ai-az{display:flex;gap:8px;margin-top:12px}
-.ai-az .btn{flex:1;height:44px;justify-content:center;gap:6px;border-radius:14px}
-.ai-az .btn.pieno{flex:2}
-.ai-ok{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:14px;font-weight:600;color:var(--good)}
-.ai-ok .ms{font-size:19px}
-.ai-no{margin-top:12px;font-size:13.5px;color:var(--ink-3)}
-.ai-graf-t{display:block;font-size:14px;font-weight:600;margin-bottom:8px}
-.ai-apri{display:inline-flex;align-items:center;gap:6px;margin-top:10px;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--rule-2);
-  background:var(--sheet);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-.ai-apri .ms{font-size:18px}
-.ai-vuota{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:28px 8px 8px}
-.ai-vuota > .ms{font-size:40px;background:linear-gradient(135deg,#4285F4,#9B72CB 55%,#D96570);-webkit-background-clip:text;background-clip:text;color:transparent}
-.ai-vuota b{font-size:18px;font-weight:600}
-.ai-vuota small{font-size:13.5px;line-height:19px;color:var(--ink-3);max-width:320px}
-.ai-esempi{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
-.ai-esempi .chip{height:auto;min-height:36px;padding:8px 14px;white-space:normal;text-align:left;line-height:18px}
-.ai-in{position:sticky;bottom:0;display:flex;align-items:flex-end;gap:8px;margin:0 -16px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:var(--paper)}
-.ai-in textarea{flex:1;min-height:50px;max-height:120px;resize:none;border-radius:25px;border:1px solid var(--rule-2);background:var(--sheet);color:var(--ink);
-  font:inherit;font-size:16px;line-height:22px;padding:13px 18px}
-.ai-in textarea:focus{outline:none;border-color:var(--ink)}
-.ai-invia{width:50px;height:50px;border-radius:50%;border:none;flex:0 0 auto;cursor:pointer;color:#fff;
-  background:linear-gradient(135deg,#4285F4,#9B72CB 55%,#D96570);display:flex;align-items:center;justify-content:center}
-.ai-invia .ms{font-size:24px}
+
+/* Wallet: altre voci possibili sotto un pagamento non sicuro */
+.w-alt{display:flex;gap:6px;margin-top:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.w-alt::-webkit-scrollbar{display:none}
+.w-chip{flex:0 0 auto;border:1px solid var(--rule);background:var(--sheet-2);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;
+  line-height:16px;padding:6px 12px;border-radius:999px;cursor:pointer}
+.w-chip:active{background:var(--hl-s,var(--sheet))}
