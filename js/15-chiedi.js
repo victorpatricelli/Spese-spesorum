@@ -102,7 +102,7 @@ async function inviaAi(testo){
   vibra("tap");
   const lenta = setTimeout(() => { if(aiAttesa){ aiAttesa = "Ci sto lavorando, qualche secondo ancora…"; renderChat(); } }, 9000);
   try{
-    const r = await api("agente", [chat.filter(m => !m.errore).slice(-12).map(m => ({ r:m.r, t:m.t }))], null, 90000);
+    const r = await api("agente", [chat.filter(m => !m.errore).slice(-12).map(m => ({ r:m.r, t:m.t }))], null, 120000);
     if(!r || !r.ok) throw new Error(r && r.errore || "Nessuna risposta.");
     chat.push({ r:"m", t:r.testo || (r.azioni && r.azioni.length ? "" : "…"), azioni:r.azioni || [] });
     vibra("ok");
