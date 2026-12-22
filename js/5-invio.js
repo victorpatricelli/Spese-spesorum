@@ -24,7 +24,7 @@ window.addEventListener("popstate", () => chiudiFoglio(true));
    anche la barra in basso; su PC torna dentro la scheda Oggi, prima delle spese registrate. */
 function collocaFoglio(){
   const f = $("foglio"), v = $("viewAdd"), dentro = f.parentNode === v;
-  if(foglioLargo() && !dentro){ chiudiFoglio(); v.insertBefore(f, v.querySelector("section.sez")); }
+  if(foglioLargo() && !dentro){ chiudiFoglio(); v.insertBefore(f, v.querySelector(":scope > section.sez")); }
   else if(!foglioLargo() && dentro) document.body.appendChild(f);
 }
 collocaFoglio();

@@ -228,7 +228,7 @@ function mappaPosizioni(box, L, m){
   disegnaMappa($("posMappa"), voci.map(x => {
     const v = x[m], e = x[m + "E"];
     return { k:x.p.nome, a:x.p.valore, nome:(NOME_BREVE.find(n => n[0].test(x.p.nome)) || [0, x.p.nome])[1], breve:simboloTicker(x.p.ticker),
-      colore: m === "peso" ? "var(--pri)" : v >= 0 ? "var(--good)" : "var(--bad)", f: v == null ? 0 : Math.min(1, Math.abs(v) / tetto),
+      colore: m === "peso" ? "var(--pri)" : v == null || Math.abs(v) < .00005 ? "var(--sheet-3)" : v >= 0 ? "var(--good)" : "var(--bad)", f: v == null ? 0 : Math.min(1, Math.abs(v) / tetto),
       val: v == null ? "" : m === "peso" ? pc1(v) : m === "oggi" ? pcs2(v) : pcs(v), sub: e == null ? "" : m === "peso" ? eur0(e) : segno(e),
       av: avatar(x.p).replace('class="pf-av', 'class="pf-av sm'), attr:["data-tit", x.p.nome] };
   }), 380);

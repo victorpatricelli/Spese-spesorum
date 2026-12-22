@@ -199,6 +199,7 @@ function toast(msg, bad){
 /* cambio tema chiaro/scuro: rilegge i colori e ridisegna la vista aperta */
 function ridisegna(){
   leggiPalette(); paint();
+  prep.length = 0;                       // anche le pagine accanto del Portafoglio vanno rifatte coi colori nuovi
   if(vista==="sum" && riep) renderRiepilogo();
   if(vista==="year" && stat) renderAnni();
   if(vista==="port" && pagPort===PG_PORT && port) renderPortafoglio();

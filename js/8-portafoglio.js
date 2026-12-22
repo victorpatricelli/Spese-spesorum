@@ -350,8 +350,8 @@ function renderPortafoglio(){
   const liq = cash ? cash.attuale : Math.max(0, totale - investito);
   const Z = spezza(totale);
   const baseOggi = T ? T.valore - T.varOggi : 0;
-  const kv = (n, v, base) => `<div><span>${n}</span><b class="${v >= 0 ? "up" : "down"}-t">${segno(v)}</b><small>${pcs(base ? v/base : 0)}</small></div>`;
-  const chipOggi = T && T.varOggi != null ? kv("Oggi", T.varOggi, baseOggi) : ``;
+  const kv = (n, v, base, f) => `<div><span>${n}</span><b class="${v >= 0 ? "up" : "down"}-t">${segno(v)}</b><small>${(f || pcs)(base ? v/base : 0)}</small></div>`;
+  const chipOggi = T && T.varOggi != null ? kv("Oggi", T.varOggi, baseOggi, pcs2) : ``;
   const chipTot = T && T.costo ? kv("Guadagno", T.guadagno, T.costo) : ``;
   const ora = String(p.aggiornato||"").split(" ")[1] || "";
   const hero = `<div class="inch">

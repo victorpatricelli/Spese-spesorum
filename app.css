@@ -1764,9 +1764,16 @@ button.rn-q:active > span{transform:scale(.965);filter:none}
 .rn-q em{font-style:normal;margin-bottom:auto;line-height:0}
 .rn-q em .ms{font-size:22px;line-height:1}
 .rn-q.p em .ms{font-size:18px}
-.rn-q em .pf-av{width:30px;height:30px;flex:none}
-.rn-q.g em .pf-av{width:36px;height:36px}
-.rn-q.p em:only-child{margin:auto}
+/* --av = lato del logo, calcolato dallo spazio libero (21-mappe.js) */
+.rn-q em .pf-av{width:var(--av,30px);height:var(--av,30px);flex:none;border-radius:calc(var(--av,30px)*.3)}
+.rn-q em .pf-av img{width:62%;height:62%}
+.rn-q em .pf-av.mono{font-size:calc(var(--av,30px)*.4)}
+.rn-q em .pf-av .ms{font-size:calc(var(--av,30px)*.6)}
+.rn-q em > .ms{font-size:min(22px,var(--av,22px))}
+.rn-q em:only-child{margin:auto}
+.rn-q b,.rn-q small,.rn-q em{flex:none}   /* mai schiacciati uno sull'altro */
+.rn-q small{white-space:nowrap}
+.rn-q.c > span{padding-top:6px;padding-bottom:6px}
 #alloMappa,#areeMappa{margin:-4px -4px 14px}
 .rn-scala{display:flex;align-items:center;gap:10px;margin:10px 6px 0;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rn-scala i{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--bad) 56%,var(--sheet-2)),var(--sheet-3),color-mix(in srgb,var(--good) 56%,var(--sheet-2)))}

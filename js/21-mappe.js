@@ -25,11 +25,26 @@ function riquadri(voci, W, H){
   return out;
 }
 
+/* larghezza di un testo in semigrassetto, per 1px di corpo */
+const tela = document.createElement("canvas").getContext("2d");
+function larghezzaTesto(t){
+  tela.font = "600 100px " + (getComputedStyle(document.body).fontFamily || "sans-serif");
+  return tela.measureText(t).width / 100 || .1;
+}
+/* finestra ridimensionata o telefono girato: la mappa si ricalcola da sola */
+const occhioMappe = window.ResizeObserver ? new ResizeObserver(L => L.forEach(o => {
+  const b = o.target, d = b._mappa, w = b.clientWidth;
+  if(!d || !w || Math.abs(w - d.w) < 2 || !b.isConnected) return;
+  requestAnimationFrame(() => { if(b._mappa === d && b.querySelector(".rn-mappa")) disegnaMappa(b, d.voci, d.H); });
+})) : null;
+
 /* voci: { k, a, colore, f (0…1), nome, breve, val, sub, av (html), attr: [nome, valore] } */
 function disegnaMappa(box, voci, H){
   if(!box) return;
   voci = voci.filter(x => x.a > 0).sort((a, b) => b.a - a.a);
   const W = Math.max(260, box.clientWidth || 326);
+  if(occhioMappe && !box._mappa) occhioMappe.observe(box);
+  box._mappa = { voci:voci, H:H, w:box.clientWidth };
   let m = box.firstElementChild;
   if(!m || !m.classList.contains("rn-mappa")){ box.innerHTML = `<div class="rn-mappa"></div>`; m = box.firstElementChild; }
   m.style.height = H + "px";
@@ -54,13 +69,23 @@ function disegnaMappa(box, voci, H){
     n.style.left = pc(q.l / W); n.style.top = pc(q.t / H); n.style.width = pc(q.w / W); n.style.height = pc(q.h / H);
     const s = n.firstElementChild;
     s.style.setProperty("--tc", x.colore); s.style.setProperty("--tf", (x.f == null ? 1 : x.f).toFixed(3));
-    const testo = q.w < 74 && x.breve ? x.breve : x.nome;
-    // il nome si stringe un po' prima di essere tagliato
-    const corpo = Math.max(q.w < 44 ? 8.5 : 10, Math.min(g ? 17 : 13, (q.w - (p ? 11 : 24)) / (testo.length * (testo === testo.toUpperCase() ? .8 : .57))));
-    const conNome = q.w > 30 && q.h > 26, conVal = x.val && q.h > 44 && q.w > 44, spazioAv = q.h > 74 && q.w > 52;
-    s.innerHTML = (x.av && (spazioAv || !conNome && q.w > 38 && q.h > 38) ? `<em>${x.av}</em>` : ``) +
+    // spazio vero dentro la tessera (4 = fessura fra i riquadri): logo, nome e valore entrano solo se ci stanno
+    const stretta = !p && q.h < 92, orlo = p ? 7 : 20, alto = q.h - 4 - (p ? 10 : stretta ? 12 : 18), largo = q.w - 4 - orlo;
+    if(stretta) n.classList.add("c");
+    const rN = g ? 22 : p ? 14 : 16, rV = g ? 20 : p ? 13 : 16, min = q.w < 44 ? 8.5 : 10;
+    const sp = p ? -.03 : 0, em = t => larghezzaTesto(t) + sp * t.length;       // larghezza per 1px di corpo
+    const testo = x.breve && em(x.nome) * 11 > largo ? x.breve : x.nome;
+    const corpo = Math.max(min, Math.min(g ? 17 : 13, largo / em(testo)));
+    const conNome = alto >= rN && q.w > 30 && (em(testo) * min <= largo + .5 || !x.av);   // meglio l'icona che un nome mozzato
+    const conVal = x.val && alto >= rV + (conNome ? rN : 0) && em(x.val) * (g ? 15 : p ? 10.5 : 12) <= largo + 1;
+    const conSub = g && x.sub && q.h > 118;
+    const resto = alto - (conNome ? rN : 0) - (conVal ? rV : 0) - (conSub ? 18 : 0) - (conNome || conVal ? 3 : 0);
+    const lato = Math.floor(Math.min(g ? 36 : 30, resto, conNome || conVal ? largo : q.w - 10));
+    const conAv = x.av && lato >= (conNome ? 18 : 12);
+    s.style.setProperty("--av", lato + "px");
+    s.innerHTML = (conAv ? `<em>${x.av}</em>` : ``) +
       (conNome ? `<b style="font-size:${corpo.toFixed(1)}px">${esc(testo)}</b>` : ``) + (conVal ? `<small>${x.val}</small>` : ``) +
-      (g && x.sub && q.h > 118 ? `<small class="s2">${x.sub}</small>` : ``);
+      (conSub ? `<small class="s2">${x.sub}</small>` : ``);
   });
   Object.values(vecchie).forEach(n => n.remove());
 }
