@@ -56,7 +56,7 @@ function dividendiAttesi(){
   const out = [];
   Object.keys(per).forEach(nome => {
     const L = per[nome].sort((a, b) => a.d < b.d ? -1 : 1);
-    if(L.length < 2 || !(port && port.posizioni && port.posizioni.lista.some(p => p.nome === nome))) return;
+    if(L.length < 2 || !(port && port.posizioni && port.posizioni.lista.some(p => p.nome === nome && p.quote > 0))) return;
     const gap = []; for(let i = 1; i < L.length; i++) if(L[i].k > L[i-1].k) gap.push(L[i].k - L[i-1].k);
     if(!gap.length) return;
     gap.sort((a, b) => a - b);

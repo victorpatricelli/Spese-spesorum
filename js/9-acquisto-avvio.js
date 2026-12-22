@@ -40,7 +40,7 @@ const acqNome = n => typeof NOME_BREVE === "undefined" ? n : (NOME_BREVE.find(x 
 const acqPosiz = n => port && port.posizioni ? port.posizioni.lista.find(p => p.nome === n) : null;
 function acqLogo(t){
   const p = acqPosiz(t.nome);
-  return avatar({ nome:t.nome, ticker:t.ticker, tipo: p ? p.tipo : /etf|world|europe|emerging|s&p/i.test(t.nome) ? "ETF" : "" }).replace('class="pf-av', 'draggable="false" class="pf-av sm');
+  return avatar({ nome:t.nome, ticker:t.ticker, tipo: p ? p.tipo : /etf|world|europe|emerging|s&p|bond/i.test(t.nome) ? "ETF" : "" }).replace('class="pf-av', 'draggable="false" class="pf-av sm');
 }
 
 /* ── la rata già pronta: l'ultima registrata (foglio o questo telefono) ── */

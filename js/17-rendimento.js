@@ -167,16 +167,17 @@ function grigliaRendimenti(){
 const datiTit = nome => tit && (tit.titoli || []).find(x => x.nome === nome);
 function misure(pos){
   const tot = pos.lista.reduce((s, p) => s + p.valore, 0) || 1;
-  return pos.lista.map(p => {
+  return pos.lista.filter(p => p.valore > 0).map(p => {      // righe pronte ma ancora a zero quote: fuori
     const t = datiTit(p.nome), base = p.varEur != null ? p.valore - p.varEur : 0;
     const g = t && t.guadagno != null ? t.guadagno : p.costo ? p.valore - p.costo : null;
     return { p:p, oggi: base > 0 ? p.varEur / base : null, oggiE: base > 0 ? p.varEur : null,
       totale: g != null && p.costo ? g / p.costo : p.rend, totaleE:g, peso:p.valore / tot, pesoE:p.valore };
   });
 }
+const gruppoPos = p => /obblig|bond/i.test(p.tipo) ? "Obbligazioni" : /etf/i.test(p.tipo) ? "ETF" : "Azioni";
 function posFiltrate(pos){
   const m = vistaPort.metrica;
-  return misure(pos).filter(x => filtroPos === "Tutti" || (filtroPos === "ETF") === /etf/i.test(x.p.tipo))
+  return misure(pos).filter(x => filtroPos === "Tutti" || filtroPos === gruppoPos(x.p))
     .sort((a, b) => (b[m] == null ? -9 : b[m]) - (a[m] == null ? -9 : a[m]));
 }
 function cartaPosizioni(pos){
@@ -185,7 +186,7 @@ function cartaPosizioni(pos){
         `<button class="${x[0]===vistaPort.modo?"on":""}" data-v="${x[0]}" aria-label="${x[2]}"><span class="ms">${x[1]}</span></button>`).join("")}</div></div>
     <div class="seg" id="posMis" style="margin-bottom:10px">${[["oggi","Oggi"],["totale","Totale"],["peso","Peso"]].map(x =>
       `<button class="${x[0]===vistaPort.metrica?"on":""}" data-m="${x[0]}">${x[1]}</button>`).join("")}</div>
-    <div class="rn-fil" id="posFiltro">${["Tutti","ETF","Azioni"].map(f =>
+    <div class="rn-fil" id="posFiltro">${["Tutti","ETF","Azioni"].concat(pos.lista.some(p => p.valore > 0 && gruppoPos(p) === "Obbligazioni") ? ["Obbligazioni"] : []).map(f =>
       `<button class="chip rip${f===filtroPos?" on":""}" data-f="${f}">${f}</button>`).join("")}<span id="posSint"></span></div>
     <div id="posBox"></div></section>`;
 }
@@ -219,7 +220,7 @@ function listaPosizioni(L, m){
 }
 
 /* mappa: area = valore, colore = misura scelta (disegno in 21-mappe.js) */
-const NOME_BREVE = [[/s&p/i, "S&P 500"], [/msci world/i, "MSCI World"], [/msci europe/i, "Europe"], [/emerging/i, "Emergenti"], [/blue owl/i, "Blue Owl"], [/johnson/i, "J&J"]];
+const NOME_BREVE = [[/^government bond$/i, "SEGA"], [/s&p/i, "S&P 500"], [/msci world/i, "MSCI World"], [/msci europe/i, "Europe"], [/emerging/i, "Emergenti"], [/blue owl/i, "Blue Owl"], [/johnson/i, "J&J"]];
 function mappaPosizioni(box, L, m){
   const voci = L.filter(x => x.p.valore > 0);
   // la scala dei colori si ferma a un massimo, così un titolo estremo non spegne gli altri

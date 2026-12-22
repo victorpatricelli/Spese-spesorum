@@ -104,7 +104,7 @@ function avatarEtf(p){
   return icona("stacked_line_chart", "#1B6D35", "#3FA35B");
 }
 function avatar(p){
-  if(/etf/i.test(p.tipo)) return avatarEtf(p);
+  if(/etf|obblig/i.test(p.tipo)) return avatarEtf(p);
   const dom = DOMINI[simboloTicker(p.ticker)], c = coloreDa(p.nome), ini = esc(iniziali(p.nome));
   if(!dom) return `<span class="pf-av mono" style="background:${c}">${ini}</span>`;
   return `<span class="pf-av"><img src="https://www.google.com/s2/favicons?domain=${dom}&sz=128" alt=""

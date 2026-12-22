@@ -199,8 +199,8 @@ function renderStatistiche(box){
     ${Wt ? legenda([["Tu", "var(--pri)"], ["MSCI World", "var(--ink-3)", true]]) : ``}</div></section>` : ``;
 
   let conc = ``; const pos = port && port.posizioni && port.posizioni.lista;
-  if(oggiIn && pos && pos.length > 2){
-    const t = pos.reduce((s, p) => s + p.valore, 0), q = pos.map(p => p.valore / t).sort((a, b) => b - a), et2 = pos.filter(p => /etf/i.test(p.tipo)).reduce((s, p) => s + p.valore, 0) / t;
+  if(oggiIn && pos && pos.filter(p => p.valore > 0).length > 2){
+    const t = pos.reduce((s, p) => s + p.valore, 0), q = pos.map(p => p.valore / t).sort((a, b) => b - a), et2 = pos.filter(p => /etf|obblig/i.test(p.tipo)).reduce((s, p) => s + p.valore, 0) / t;
     conc = `<section class="sez"><div class="sez-t"><b>Concentrazione</b><span>oggi</span></div><div class="carta"><div class="pf-stats" style="margin-top:0;border-top:none">
       ${tileStat("Più grande", pc1(q[0]), "del totale")}${tileStat("Primi 3", pc1(q[0] + q[1] + q[2]), "del totale")}${tileStat("In ETF", pc1(et2), "del totale")}</div></div></section>`;
   }
