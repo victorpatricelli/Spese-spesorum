@@ -26,9 +26,9 @@ function caricaPortafoglio(forza, sottofondo){
       if(vista === "buy") sicuro(acqPrezzi);
       else if(vista === "port" && pagPort === PG_WEALTH && typeof disegnaWealth === "function") sicuro(disegnaWealth);
       if(typeof caricaTitoli === "function"){
-        const prima = JSON.stringify(tit && [tit.titoli, tit.storia, tit.versati, tit.geo, tit.chiusi]);
+        const prima = JSON.stringify(tit && [tit.titoli, tit.storia, tit.versati, tit.geo, tit.chiusi, tit.vendite]);
         caricaTitoli(true).then(() => {
-          if(JSON.stringify(tit && [tit.titoli, tit.storia, tit.versati, tit.geo, tit.chiusi]) === prima) return;
+          if(JSON.stringify(tit && [tit.titoli, tit.storia, tit.versati, tit.geo, tit.chiusi, tit.vendite]) === prima) return;
           // non mentre stai scrivendo un importo o scorrendo fra le pagine: si aggiorna alla prossima apertura
           if(vede() && !dito.attivo && !dito.anima && !($("calcIn") && $("calcIn").value)) sicuro(renderPortafoglio);
         }).catch(() => {});
@@ -377,8 +377,10 @@ function renderPortafoglio(){
       <div id="calcRis"></div></div></section>` : ``;
 
   $("portHero").innerHTML = errori + hero;
-  $("portbody").innerHTML = (st.length >= 2 ? cartaAndamento() : "") + (pos && pos.lista.length ? cartaPosizioni(pos) : "") +
-    (a ? cartaComposizione(a) : "") + nuovi + cartaGuadagno();
+  // Rewind dell'anno (23-rewind.js): in cima a dicembre e gennaio, in fondo negli altri mesi
+  const rewind = typeof cartaRewind === "function" ? cartaRewind() : "", inAlto = rewind && rewindInAlto();
+  $("portbody").innerHTML = (inAlto ? rewind : "") + (st.length >= 2 ? cartaAndamento() : "") + (pos && pos.lista.length ? cartaPosizioni(pos) : "") +
+    (a ? cartaComposizione(a) : "") + nuovi + cartaGuadagno() + (inAlto ? "" : rewind);
   sicuro(aggiornaTesta);
   if($("statBtn")) $("statBtn").onclick = apriStatistiche;
   sicuro(agganciaAndamento); sicuro(agganciaPosizioni); sicuro(agganciaGuadagno);
