@@ -69,7 +69,75 @@ function analisiTitolo(t){
     return { anno:A.anno, prezzo:prezzo, div:A.div, resa:resa, totale:prezzo + resa, eur:A.g + A.div, da:A.primo };
   }).sort((x,y) => y.anno.localeCompare(x.anno));
 
+  // con le operazioni vere (date e importi) i conti sono esatti; senza, si stimano dalle quote di fine mese
+  const O = operazioniVere(t);
+  if(O) return { righe:righe, anni:anniVeri(t, O, M), annuo:annuoVero(t, O), veri:true };
   return { righe:righe, anni:listaAnni, annuo:xirrTitolo(t, righe, aperto ? resto : 0) };
+}
+
+/* operazioni di Acquisti, Movimenti e Vendite: buone solo se danno le quote che hai oggi */
+function operazioniVere(t){
+  const O = t.ops || [];
+  if(!O.length) return null;
+  let q = 0;
+  for(const o of O){ q += o.q; if(q < -1e-6) return null; }
+  return Math.abs(q - t.quote) < 1e-6 ? O : null;
+}
+const giornoMs = d => Date.parse(d + "T00:00:00Z");
+function oggiMs(){ const o = new Date(); return Date.UTC(o.getFullYear(), o.getMonth(), o.getDate()); }
+
+/* anno per anno: valore finale − iniziale − acquisti + vendite, sul capitale medio dei giorni in cui l'avevi.
+   La somma degli anni è il guadagno totale. */
+function anniVeri(t, O, M){
+  const val = {}; M.forEach(x => { val[x.m] = x.v; });
+  const a0 = +O[0].d.slice(0,4), fine = oggiMs(), a1 = new Date(fine).getUTCFullYear(), out = [];
+  let q = 0, vIni = 0;
+  for(let a = a0; a <= a1; a++){
+    const del = O.filter(o => +o.d.slice(0,4) === a), qIni = q;
+    const da = Date.UTC(a, 0, 1), al = a === a1 ? fine : Date.UTC(a + 1, 0, 1);
+    let k = vIni, somma = 0, giorni = 0, prima = da, primo = qIni > 0 ? a + "-01" : null, flussi = 0;
+    const passo = ora => { const g = Math.max(0, (ora - prima) / 864e5); if(q > 1e-9){ somma += k * g; giorni += g; } prima = ora; };
+    del.forEach(o => {
+      passo(giornoMs(o.d));
+      if(o.q > 0){ if(q <= 1e-9) k = 0; k += o.e; flussi += o.e; if(!primo) primo = o.d.slice(0,7); }
+      else { k *= q > 0 ? Math.max(0, 1 + o.q / q) : 0; flussi -= o.e; }
+      q += o.q;
+    });
+    passo(al);
+    const vFin = a === a1 ? t.valore : q > 1e-9 ? val[a + "-12"] : 0;
+    if(vFin == null){ vIni = null; continue; }      // manca la scheda di quell'anno
+    const g = vIni == null ? null : vFin - vIni - flussi;
+    vIni = vFin;
+    if(g == null || !primo) continue;
+    const div = (t.div || []).reduce((s, d) => s + (+d.d.slice(0,4) === a ? d.n : 0), 0);
+    const cap = giorni > 0 ? somma / giorni : del.reduce((s, o) => s + Math.max(0, o.q > 0 ? o.e : 0), 0);
+    if(cap > 0) out.push({ anno:String(a), prezzo:g / cap, div:div, resa:div / cap, totale:(g + div) / cap, eur:g + div, da:primo });
+  }
+  return out.reverse();
+}
+
+/* rendimento annuo (XIRR) con date e importi veri */
+function annuoVero(t, O){
+  const t0 = giornoMs(O[0].d), fine = oggiMs();
+  const F = O.map(o => [giornoMs(o.d), o.q > 0 ? -o.e : o.e]);
+  (t.div || []).forEach(d => { const x = giornoMs(d.d); if(x >= t0) F.push([x, d.n]); });
+  F.push([fine, t.valore]);
+  if((fine - t0) / 864e5 < 330) return null;
+  const r = tassoFlussi(F, t0);
+  return r == null ? null : { r:r, da:O[0].d.slice(0,7) };
+}
+
+/* tasso annuo che azzera i flussi [[ms, euro], …] */
+function tassoFlussi(F, t0){
+  const vpn = r => F.reduce((s, f) => s + f[1] / Math.pow(1 + r, (f[0] - t0) / 864e5 / 365), 0);
+  let lo = -0.95, hi = 5, flo = vpn(lo);
+  if(flo * vpn(hi) > 0) return null;
+  for(let k = 0; k < 120; k++){
+    const mid = (lo + hi) / 2, fm = vpn(mid);
+    if(Math.abs(fm) < 1e-6) return mid;
+    if(flo * fm < 0) hi = mid; else { lo = mid; flo = fm; }
+  }
+  return (lo + hi) / 2;
 }
 
 /* rendimento annuo «da quando c'è lo storico», con acquisti e dividendi alle loro date */
@@ -81,9 +149,9 @@ function xirrTitolo(t, righe, resto){
   flussi.push([mFine(ini.m), -(ini.v - (resto || 0))]);
   for(let i = i0 + 1; i < righe.length; i++){
     const x = righe[i], pr = righe[i-1];
-    if(x.q == null || pr.q == null || !(x.pe > 0)) continue;
+    if(x.q == null || pr.q == null) return null;            // quote illeggibili: meglio nessun dato che uno sbagliato
     const dq = x.q - pr.q;
-    if(Math.abs(dq) > 1e-9) flussi.push([mFine(x.m), -dq * x.pe]);
+    if(Math.abs(dq) > 1e-9){ if(!(x.pe > 0)) return null; flussi.push([mFine(x.m), -dq * x.pe]); }   // venduto tutto: serve l'operazione vera
   }
   (t.div || []).forEach(d => {
     const dt = new Date(d.d + "T00:00:00Z");
@@ -93,16 +161,8 @@ function xirrTitolo(t, righe, resto){
   flussi.push([fine, t.valore]);
   const giorni = (fine - flussi[0][0]) / 864e5;
   if(giorni < 330 || !(ini.v - (resto || 0) > 0)) return null;
-  const t0 = flussi[0][0];
-  const vpn = r => flussi.reduce((s, f) => s + f[1] / Math.pow(1 + r, (f[0] - t0) / 864e5 / 365), 0);
-  let lo = -0.95, hi = 5, flo = vpn(lo), fhi = vpn(hi);
-  if(flo * fhi > 0) return null;
-  for(let k = 0; k < 120; k++){
-    const mid = (lo + hi) / 2, fm = vpn(mid);
-    if(Math.abs(fm) < 1e-6) { lo = hi = mid; break; }
-    if(flo * fm < 0){ hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
-  }
-  return { r:(lo + hi) / 2, da:ini.m };
+  const r = tassoFlussi(flussi, +flussi[0][0]);
+  return r == null ? null : { r:r, da:ini.m };
 }
 
 /* ── apertura e chiusura ── */
