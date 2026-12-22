@@ -364,7 +364,7 @@ function renderPortafoglio(){
         <i style="flex:${investito} 1 0;background:var(--card-text)"></i>
         <i style="flex:${liq} 1 0;background:var(--hl);animation-delay:120ms"></i></div>
       <div class="pf-complab">
-        <span><i style="background:var(--card-text)"></i>Investito <b>${eur0(investito)}</b></span>
+        <button type="button" class="st-apri rip" id="statBtn" aria-label="Investito ${eur0(investito)}: apri le statistiche"><i style="background:var(--card-text)"></i>Investito <b>${eur0(investito)}</b><span class="ms">chevron_right</span></button>
         <span><i style="background:var(--hl)"></i>Liquidità <b>${eur0(liq)}</b></span></div>` : ``}
     </div>`;
 
@@ -380,6 +380,7 @@ function renderPortafoglio(){
   $("portbody").innerHTML = (st.length >= 2 ? cartaAndamento() : "") + (pos && pos.lista.length ? cartaPosizioni(pos) : "") +
     (a ? cartaComposizione(a) : "") + nuovi + cartaGuadagno();
   sicuro(aggiornaTesta);
+  if($("statBtn")) $("statBtn").onclick = apriStatistiche;
   sicuro(agganciaAndamento); sicuro(agganciaPosizioni); sicuro(agganciaGuadagno);
   if(a) sicuro(agganciaComposizione);
 

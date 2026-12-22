@@ -1847,3 +1847,22 @@ button.rn-q:active > span{transform:scale(.965);filter:none}
 .acq-row b small .ms{font-size:12px;vertical-align:-2px}
 .acq-lav{pointer-events:none}
 .acq-lav .acq-carta,.acq-lav .acq-tit{opacity:.55}
+
+/* ── statistiche dell'investito (22-statistiche.js) ── */
+.pf-complab .st-apri{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-10px -10px -12px;padding:0 6px 0 10px;border:none;border-radius:14px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.pf-complab .st-apri .ms{font-size:18px;margin-left:-4px}
+.pf-complab > span{min-height:24px}
+#statPer{margin-top:14px}
+.st-tab{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
+.st-tab th{font-size:12px;font-weight:500;color:var(--ink-3);text-align:right;padding:0 0 8px}
+.st-tab td{padding:10px 0;border-top:1px solid var(--rule);text-align:right;white-space:nowrap;font-weight:500}
+.st-tab td + td,.st-tab th + th{padding-left:14px}
+.st-tab td:first-child{text-align:left;color:var(--ink-2);font-weight:400;white-space:normal}
+.st-tab td:last-child{color:var(--ink-3)}
+.st-dd{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums}
+.st-dd b{width:58px;font-size:15px;font-weight:600}
+.st-dd span{flex:1;min-width:0;font-size:14px}
+.st-dd small{font-size:12px;color:var(--ink-3);text-align:right}
+.st-sim div{display:block;min-width:0}
+.st-sim span,.st-sim small{display:block;text-align:left}
+.st-sim > b{white-space:nowrap}
