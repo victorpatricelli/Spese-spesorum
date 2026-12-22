@@ -8,6 +8,8 @@ let acq = null, acqInvio = false, acqModo = null;
 const acqCar = { pac:[], libero:[] };              // voci: { n, q, p, man (prezzo scritto a mano), tasti }
 const acqContoDi = { pac:null, libero:"" };
 let acqPacToccato = false, acqFatte = [];
+const CHIAVE_BOZZA = "spese:bozzaacq";             // quello che stai preparando: resta anche se il telefono chiude l'app
+const acqScritto = {};                             // data, commissioni, cambio: solo se li hai scritti tu
 const CHIAVE_PAC = "spese:pac";                    // ultima rata registrata qui: { d, voci:[{n,q}], conto }
 
 /* "1.234,56" → 1234.56 · "131.2" → 131.2 · "" → NaN */
@@ -52,7 +54,12 @@ function acqDaRata(){
     acqContoDi.pac = s && acq.conti.indexOf(s.conto) !== -1 ? s.conto : acq.conti.find(c => /fineco/i.test(c)) || "";
   if(!acqPacToccato){
     const L = s && (!u || s.d >= u.d) ? s.voci : u ? u.righe.map(r => ({ n:r.titolo, q:r.q })) : [];
-    acqCar.pac = L.filter(x => acqTitolo(x.n)).map(x => ({ n:x.n, q:x.q }));
+    const vecchie = acqCar.pac;                    // stesse voci: si tengono (prezzo compreso), le rotelle puntano a quelle
+    acqCar.pac = L.filter(x => acqTitolo(x.n)).map(x => {
+      const v = vecchie.find(y => y.n === x.n); if(!v) return { n:x.n, q:x.q };
+      if(v.q !== x.q){ v.q = x.q; acqFirma = ""; }
+      return v;
+    });
   }
   if(vista === "buy" && (typeof modoOp === "undefined" || modoOp === "compra")) acqVassoio();
 }
@@ -78,16 +85,41 @@ function renderAcquisto(){
   acqVassoio();
 }
 
-/* ── prezzo proposto: quello di oggi dal foglio, finché non lo scrivi tu ── */
+/* ── prezzo proposto: quello di oggi dal foglio, messo una volta sola ──
+   Poi non si muove più: cambia solo se lo scrivi tu. Se svuoti il campo torna
+   quello di oggi. (Finché c'è solo la copia salvata si aspetta quello fresco.) */
 function acqPrezzi(){
   if(!acq) return;
-  acqCar.pac.concat(acqCar.libero).forEach(x => {
-    if(x.man) return;
+  const oggi = acqGiorno();
+  ["pac","libero"].forEach(k => acqCar[k].forEach(x => {
+    if(x.man || x.dubbio || (x.p && x.fisso && (x.fisso === oggi || k === "libero" || acqPacToccato))) return;
+    const campi = [...document.querySelectorAll("#acqVas [data-p]")].filter(i => i.dataset.p === x.n);
+    if(campi.indexOf(document.activeElement) !== -1) return;          // ci stai scrivendo
     const p = acqPosiz(x.n), v = p && prezzoOggi(p); if(!v) return;
     x.p = acqFmt(v.v, v.v < 10 ? 3 : 2).replace(/\./g, "");
-    document.querySelectorAll("#acqVas [data-p]").forEach(i => { if(i.dataset.p === x.n && i !== document.activeElement) i.value = x.p; });
-  });
+    x.fisso = vecchi.port ? null : oggi;
+    if(k === acqModo) campi.forEach(i => { i.value = x.p; });
+  }));
   acqAnteprima();
+}
+
+/* ── bozza: quello che hai scelto, salvato sul telefono fino a fine giornata ── */
+function acqGiorno(){ const n = new Date(); return n.getFullYear() + "-" + (n.getMonth()+1) + "-" + n.getDate(); }
+function acqSalvaBozza(){
+  try{
+    if(!acqPacToccato && !acqCar.libero.length){ localStorage.removeItem(CHIAVE_BOZZA); return; }
+    localStorage.setItem(CHIAVE_BOZZA, JSON.stringify({ g:acqGiorno(), modo:acqModo, pac: acqPacToccato ? acqCar.pac : null,
+      libero:acqCar.libero, conto:acqContoDi, scritto:acqScritto, fatte:acqFatte }));
+  }catch(e){}
+}
+function acqRiprendiBozza(){
+  let b = null; try{ b = JSON.parse(localStorage.getItem(CHIAVE_BOZZA)); }catch(e){}
+  if(!b || b.g !== acqGiorno()) return;
+  if(b.pac){ acqCar.pac = b.pac; acqPacToccato = true; }
+  acqCar.libero = b.libero || []; acqFatte = b.fatte || [];
+  Object.assign(acqContoDi, b.conto || {}); acqModo = b.modo || null;
+  Object.assign(acqScritto, b.scritto || {});
+  Object.keys(acqScritto).forEach(id => { if($(id)) $(id).value = acqScritto[id]; });
 }
 
 /* ── vassoio ── */
@@ -138,7 +170,7 @@ function acqRuota(el, x){
   el.onclick = e => { const o = e.target.closest(".acq-o"); if(o) vai([...el.children].indexOf(o)); };
   el.onkeydown = e => { const d = { ArrowUp:-1, ArrowDown:1, PageUp:-10, PageDown:10 }[e.key]; if(d){ e.preventDefault(); vai(sel + d); } };
 }
-const acqTocca = () => { if(acqModo === "pac") acqPacToccato = true; };
+const acqTocca = () => { if(acqModo === "pac") acqPacToccato = true; acqSalvaBozza(); };
 function acqMetti(n, modo){
   if(acqInvio || !acqTitolo(n)) return;
   if(modo) acqModo = modo;
@@ -187,7 +219,7 @@ function acqAnteprima(){
 }
 
 /* ── tocchi, campi, trascinamento ── */
-$("acqModo").onclick = e => { const b = e.target.closest("[data-k]"); if(!b || acqInvio || !acq || b.dataset.k === acqModo) return; vibra("tap"); acqModo = b.dataset.k; $("acqErr").innerHTML = ""; acqVassoio(); };
+$("acqModo").onclick = e => { const b = e.target.closest("[data-k]"); if(!b || acqInvio || !acq || b.dataset.k === acqModo) return; vibra("tap"); acqModo = b.dataset.k; $("acqErr").innerHTML = ""; acqVassoio(); acqSalvaBozza(); };
 $("acqVas").onclick = e => {
   const v = e.target.closest("[data-via]"); if(v){ acqTogli(v.dataset.via); return; }
   const k = e.target.closest("[data-tasti]"); if(!k || acqInvio) return;
@@ -198,16 +230,17 @@ $("acqVas").onclick = e => {
 $("acqVas").addEventListener("input", e => {
   const d = e.target.dataset, x = acqVoci().find(y => y.n === (d.q || d.p)); if(!x) return;
   if(d.q){ const q = acqNum(e.target.value); x.q = q > 0 ? q : 0; acqTocca(); }
-  else { x.p = e.target.value; x.man = !!x.p.trim(); }
+  else { x.p = e.target.value; x.man = !!x.p.trim(); if(!x.man) x.fisso = null; acqTocca(); }
   acqAnteprima();
 });
+$("acqVas").addEventListener("focusout", e => { if(e.target.dataset.p) setTimeout(() => { acqPrezzi(); acqSalvaBozza(); }, 0); });
 $("acqConti").onclick = e => {
   const b = e.target.closest("[data-c]"); if(!b || acqInvio) return;
-  acqContoDi[acqModo] = b.dataset.c;
+  acqContoDi[acqModo] = b.dataset.c; acqTocca();
   [...$("acqConti").children].forEach(x => x.classList.toggle("on", x === b));
   acqAnteprima();
 };
-["acqC","acqFx","acqD"].forEach(id => $(id).addEventListener("input", acqAnteprima));
+["acqC","acqFx","acqD"].forEach(id => $(id).addEventListener("input", () => { acqScritto[id] = $(id).value; acqTocca(); acqAnteprima(); }));
 
 /* Trascinare: di lato l'elenco scorre, verso il basso il titolo si stacca e segue
    il dito fino al vassoio (o su «Rata del PAC» / «Acquisto»). Un tocco fa lo stesso. */
@@ -268,13 +301,13 @@ $("acqGo").onclick = async () => {
     const quoteOra = n => { const t = ora.titoli.find(y => y.nome === n); return t ? Number(t.quote) : 0; };
     for(let i = 0; i < S.righe.length; i++){
       const r = S.righe[i], x = r.x;
-      const segna = () => { acqFatte.push({ n:x.n, q:x.q, m:modo }); acqCar[modo] = acqCar[modo].filter(y => y !== x); scritti++; };
+      const segna = () => { acqFatte.push({ n:x.n, q:x.q, m:modo }); acqCar[modo] = acqCar[modo].filter(y => y !== x); scritti++; if(modo === "pac") acqPacToccato = true; acqSalvaBozza(); };
       if(x.dubbio && uguale(quoteOra(x.n), x.dubbio.prima + x.dubbio.q)){ x.q = x.dubbio.q; segna(); continue; }   // l'altra volta era passato
       const prima = quoteOra(x.n);
       $("acqGoTxt").textContent = S.righe.length > 1 ? "Scrivo " + (i + 1) + " di " + S.righe.length + "…" : "Scrivo nel foglio…";
       let e;
       try{
-        x.dubbio = { prima:prima, q:x.q };
+        x.dubbio = { prima:prima, q:x.q }; if(modo === "pac") acqPacToccato = true; acqSalvaBozza();
         e = await api("registraAcquisto", [{ titolo:x.n, data:data, quote:x.q, prezzo:r.p, commissioni:r.c, cambio:r.usd ? S.fx : null, conto:conto,
           idem: Date.now() + "-" + Math.random().toString(36).slice(2) }], null, 45000);
       }catch(err){
@@ -283,7 +316,7 @@ $("acqGo").onclick = async () => {
         if(uguale(quoteOra(x.n), prima + x.q)){ segna(); continue; }
         throw new Error(acqNome(x.n) + " non registrato: " + (err.message || err));
       }
-      if(!e || !e.ok){ delete x.dubbio; throw new Error(acqNome(x.n) + " non registrato: " + (e && e.errore || "errore sconosciuto")); }
+      if(!e || !e.ok){ delete x.dubbio; acqSalvaBozza(); throw new Error(acqNome(x.n) + " non registrato: " + (e && e.errore || "errore sconosciuto")); }
       segna();
     }
   }catch(err){ errore = String(err.message || err); }
@@ -309,6 +342,7 @@ $("acqGo").onclick = async () => {
       acqPacToccato = false;
     }
     acqCar[modo] = []; acqFatte = acqFatte.filter(x => x.m !== modo); $("acqC").value = "";
+    ["acqC","acqFx","acqD"].forEach(id => delete acqScritto[id]); acqSalvaBozza();
   }
   acqVassoio(true);
   if(scritti) caricaAcquisto(true);
@@ -446,6 +480,7 @@ sicuro(() => {
   const y = datiRicordati("year"); if(y && y.d && y.d.anni && y.d.anni.length){ stat = y.d; vecchi.year = true; }
   const f = datiRicordati("port"); if(f && f.d){ port = f.d; vecchi.port = true; }
   const b = datiRicordati("buy");  if(b && b.d){ acq = b.d; vecchi.buy = true; }
+  acqRiprendiBozza();
 });
 if(cfg.url && cfg.pin){ sicuro(refresh); sicuro(drena); precaricaTutto(); sicuro(salvaCfgSw); sicuro(attivaControlloInSottofondo); }
 else apriImpostazioni();
