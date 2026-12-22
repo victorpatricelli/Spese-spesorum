@@ -16,6 +16,7 @@ function impostaModo(m){
   $("sellBox").hidden = m !== "vendi";
   $("divBox").hidden = m !== "dividendo";
   sicuro(aggiornaTesta);
+  if(m === "compra" && acq && vista === "buy"){ acqFirma = ""; renderAcquisto(); }   // le rotelle nascoste perdono la posizione
   if(m === "vendi") caricaVendita();
   if(m === "dividendo") caricaDividendo();
 }

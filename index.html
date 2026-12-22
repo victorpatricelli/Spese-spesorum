@@ -194,17 +194,23 @@
       <button type="button" data-m="dividendo" role="tab"><span class="ms">payments</span>Dividendo</button>
     </div>
     <div id="buyBox">
-    <div class="passo-n"><i>1</i><b>Titolo</b><span id="acqHint"></span></div>
+    <div class="passo-n"><i>1</i><b>Titoli</b><span>tocca o trascina giù</span></div>
     <div class="acq-tit" id="acqTit"><div class="vuoto" style="width:100%">Carico i titoli…</div></div>
-    <div class="acq-pos" id="acqPos" style="display:none"></div>
+    <div class="carta acq-carta">
+      <div class="seg" id="acqModo" role="tablist">
+        <button type="button" data-k="pac" role="tab">Rata del PAC</button>
+        <button type="button" data-k="libero" role="tab">Acquisto</button>
+      </div>
+      <div id="acqGia"></div>
+      <div class="acq-vas" id="acqVas"></div>
+      <div class="cnota">Il prezzo è quello di oggi nel foglio: correggilo con l'eseguito della banca.</div>
+    </div>
 
     <div class="sez">
       <div class="passo-n"><i>2</i><b>Dettagli</b></div>
       <div class="acq-grid">
-        <div><span class="etich">Quote</span><div class="campo"><span class="ms">tag</span><input type="text" id="acqQ" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>
-        <div><span class="etich" id="acqPlab">Prezzo</span><div class="campo"><span class="ms" id="acqPic">sell</span><input type="text" id="acqP" inputmode="decimal" placeholder="0,00" autocomplete="off"></div></div>
-        <div><span class="etich">Commissioni €</span><div class="campo"><span class="ms">receipt_long</span><input type="text" id="acqC" inputmode="decimal" placeholder="0,00" autocomplete="off"></div></div>
         <div><span class="etich">Data</span><div class="campo"><span class="ms">event</span><input type="date" id="acqD"></div></div>
+        <div><span class="etich" id="acqClab">Commissioni €</span><div class="campo"><span class="ms">receipt_long</span><input type="text" id="acqC" inputmode="decimal" placeholder="0,00" autocomplete="off"></div></div>
         <div class="full" id="acqFxBox" style="display:none"><span class="etich">Cambio EUR/USD</span><div class="campo"><span class="ms">currency_exchange</span><input type="text" id="acqFx" inputmode="decimal" placeholder="1,1600" autocomplete="off"></div></div>
       </div>
     </div>
@@ -215,7 +221,7 @@
     </div>
 
     <div class="sez">
-      <div class="carta acq-prev" id="acqPrev"><div class="acq-vuota">Scegli il titolo e inserisci quote e prezzo.</div></div>
+      <div class="carta acq-prev" id="acqPrev"><div class="acq-vuota">Metti un titolo nel vassoio.</div></div>
       <button class="cta rip" id="acqGo" disabled style="margin-top:12px"><span class="ms">shopping_bag</span><span id="acqGoTxt">Registra acquisto</span></button>
       <div id="acqErr"></div>
     </div>

@@ -23,6 +23,7 @@ function caricaPortafoglio(forza, sottofondo){
   }
   const p = prendi("port", "portafoglio", [], forza && !!port);
   p.then(d => { if(!valida("port", p)) return; vecchi.port = false; port = d; if(vede()) renderPortafoglio();
+      if(vista === "buy") sicuro(acqPrezzi);
       else if(vista === "port" && pagPort === PG_WEALTH && typeof disegnaWealth === "function") sicuro(disegnaWealth);
       if(typeof caricaTitoli === "function"){
         const prima = JSON.stringify(tit && [tit.titoli, tit.storia, tit.versati, tit.geo, tit.chiusi]);

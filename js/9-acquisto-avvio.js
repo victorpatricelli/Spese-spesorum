@@ -1,8 +1,14 @@
-/* ══════════ ACQUISTO ══════════
-   Registra un acquisto di titoli: il foglio aggiorna Pz. Carico e Quote in
+/* ══════════ ACQUISTO E RATA DEL PAC ══════════
+   Un vassoio di titoli: si trascinano dentro (o si toccano), le quote si
+   scelgono a rotella. Due vassoi: «Rata del PAC», già pronto con l'ultima
+   rata, e «Acquisto». Un tasto registra tutto, un titolo dopo l'altro: il foglio aggiorna Pz. Carico e Quote in
    PORTAFOGLIO, le quote nei mesi della scheda dell'anno e, se scelto,
    la liquidità del conto. Tutti i calcoli veri li rifà lo script. */
-let acq = null, acqTit = "", acqConto = "", acqInvio = false;
+let acq = null, acqInvio = false, acqModo = null;
+const acqCar = { pac:[], libero:[] };              // voci: { n, q, p, man (prezzo scritto a mano), tasti }
+const acqContoDi = { pac:null, libero:"" };
+let acqPacToccato = false, acqFatte = [];
+const CHIAVE_PAC = "spese:pac";                    // ultima rata registrata qui: { d, voci:[{n,q}], conto }
 
 /* "1.234,56" → 1234.56 · "131.2" → 131.2 · "" → NaN */
 function acqNum(s){
@@ -13,12 +19,12 @@ function acqNum(s){
   return isFinite(n) ? n : NaN;
 }
 const acqFmt = (n, d) => Number(n).toLocaleString("it-IT", {minimumFractionDigits:d, maximumFractionDigits:d});
-const acqQ = n => acqFmt(n, n % 1 ? 4 : 0);
+const acqQ = n => Number(n).toLocaleString("it-IT", {maximumFractionDigits:4});
 const acqSym = v => v === "USD" ? "$" : "€";
-const acqTitolo = () => acq && acq.titoli.find(t => t.nome === acqTit);
+const acqTitolo = n => acq && acq.titoli.find(t => t.nome === n);
 
 function caricaAcquisto(forza, sottofondo){
-  if(acq && !forza){ if(!sottofondo) renderAcquisto(); if(!vecchi.buy) return; }
+  if(acq && !forza){ if(!sottofondo){ acqFirma = ""; renderAcquisto(); } if(!vecchi.buy) return; }
   const p = prendi("buy", "acqStato", [], forza);
   p.then(d => { if(!valida("buy", p)) return; vecchi.buy = false; acq = d; if(vista === "buy") renderAcquisto(); },
     err => {
@@ -27,16 +33,35 @@ function caricaAcquisto(forza, sottofondo){
     });
 }
 
+const acqVoci = () => acqCar[acqModo] || [];
+const acqNome = n => typeof NOME_BREVE === "undefined" ? n : (NOME_BREVE.find(x => x[0].test(n)) || [0, n])[1];
+const acqPosiz = n => port && port.posizioni ? port.posizioni.lista.find(p => p.nome === n) : null;
+function acqLogo(t){
+  const p = acqPosiz(t.nome);
+  return avatar({ nome:t.nome, ticker:t.ticker, tipo: p ? p.tipo : /etf|world|europe|emerging|s&p/i.test(t.nome) ? "ETF" : "" }).replace('class="pf-av', 'draggable="false" class="pf-av sm');
+}
+
+/* ── la rata già pronta: l'ultima registrata (foglio o questo telefono) ── */
+const acqPacSalvato = () => { try{ return JSON.parse(localStorage.getItem(CHIAVE_PAC)) || null; }catch(e){ return null; } };
+const acqRate = () => typeof ratePac === "function" && typeof sch !== "undefined" && sch ? ratePac() : [];
+function acqDaRata(){
+  if(!acq || acqInvio) return;
+  const R = acqRate(), u = R[R.length-1], s = acqPacSalvato();
+  if(!acqModo) acqModo = !u || u.d.slice(0,7) === acq.oggi.slice(0,7) ? "libero" : "pac";   // rata del mese ancora da fare: si parte da lì
+  if(acqContoDi.pac == null || acq.conti.indexOf(acqContoDi.pac) === -1 && acqContoDi.pac)
+    acqContoDi.pac = s && acq.conti.indexOf(s.conto) !== -1 ? s.conto : acq.conti.find(c => /fineco/i.test(c)) || "";
+  if(!acqPacToccato){
+    const L = s && (!u || s.d >= u.d) ? s.voci : u ? u.righe.map(r => ({ n:r.titolo, q:r.q })) : [];
+    acqCar.pac = L.filter(x => acqTitolo(x.n)).map(x => ({ n:x.n, q:x.q }));
+  }
+  if(vista === "buy" && (typeof modoOp === "undefined" || modoOp === "compra")) acqVassoio();
+}
+
 function renderAcquisto(){
-  if(acqTit && !acqTitolo()) acqTit = "";
   $("acqTit").innerHTML = acq.titoli.map(t =>
-    `<button class="chip rip${t.nome===acqTit?" on":""}" data-n="${esc(t.nome)}">${esc(t.nome)}</button>`).join("")
+    `<button type="button" class="chip acq-ch" data-n="${esc(t.nome)}">${acqLogo(t)}${esc(acqNome(t.nome))}</button>`).join("")
     || `<div class="vuoto" style="width:100%">Nessun titolo in PORTAFOGLIO.</div>`;
-
-  if(acqConto && acq.conti.indexOf(acqConto) === -1) acqConto = "";
-  $("acqConti").innerHTML = [""].concat(acq.conti).map(c =>
-    `<button class="chip rip${c===acqConto?" on":""}" data-c="${esc(c)}">${c ? esc(c) : "Non scalare"}</button>`).join("");
-
+  ["pac","libero"].forEach(k => acqCar[k] = acqCar[k].filter(x => acqTitolo(x.n)));
   if(!$("acqD").value) $("acqD").value = acq.oggi;
   if(!$("acqFx").value && acq.cambio) $("acqFx").value = acqFmt(acq.cambio, 4);
 
@@ -48,93 +73,252 @@ function renderAcquisto(){
       <button class="tondo rip" id="acqUndo" aria-label="Annulla l'ultimo acquisto"><span class="ms">undo</span></button>
     </div></div>` : `<div class="vuoto">Nessun acquisto registrato dall'app.</div>`;
   if($("acqUndo")) $("acqUndo").onclick = acqAnnulla;
+  acqDaRata();
+  if(!acqModo){ acqModo = "libero"; }
+  acqVassoio();
+}
 
+/* ── prezzo proposto: quello di oggi dal foglio, finché non lo scrivi tu ── */
+function acqPrezzi(){
+  if(!acq) return;
+  acqCar.pac.concat(acqCar.libero).forEach(x => {
+    if(x.man) return;
+    const p = acqPosiz(x.n), v = p && prezzoOggi(p); if(!v) return;
+    x.p = acqFmt(v.v, v.v < 10 ? 3 : 2).replace(/\./g, "");
+    document.querySelectorAll("#acqVas [data-p]").forEach(i => { if(i.dataset.p === x.n && i !== document.activeElement) i.value = x.p; });
+  });
   acqAnteprima();
 }
 
-function acqAnteprima(){
-  const t = acqTitolo();
-  const usd = !!t && t.valuta === "USD";
-  $("acqFxBox").style.display = usd ? "" : "none";
-  $("acqPlab").textContent = "Prezzo" + (t ? " " + acqSym(t.valuta) : "");
-  $("acqPic").textContent = usd ? "attach_money" : "euro";
-  $("acqHint").textContent = t && t.ticker ? t.ticker : "";
-  $("acqPos").style.display = t ? "" : "none";
-  if(t) $("acqPos").innerHTML = `<span class="ms">inventory_2</span>Ora <b>${acqQ(t.quote)} quote</b> a <b>${acqFmt(t.pz, 2)} ${acqSym(t.valuta)}</b>`;
-  $("acqContoHint").textContent = acqConto ? "nel mese dell'acquisto" : "facoltativo";
-
-  const q = acqNum($("acqQ").value), p = acqNum($("acqP").value);
-  const c = $("acqC").value.trim() ? acqNum($("acqC").value) : 0;
-  const fx = acqNum($("acqFx").value);
-  const ok = !!t && q > 0 && p > 0 && c >= 0 && (!usd || fx > 0) && !!$("acqD").value;
-  $("acqGo").disabled = !ok || acqInvio;
-  $("acqPrev").className = ok ? "inch acq-prev" : "carta acq-prev";
-  if(!ok){
-    $("acqPrev").innerHTML = `<div class="acq-vuota"><span class="ms">info</span>${!t ? "Scegli il titolo." :
-      !(q > 0) ? "Inserisci le quote." : !(p > 0) ? "Inserisci il prezzo." :
-      !(c >= 0) ? "Commissioni non valide." : usd && !(fx > 0) ? "Inserisci il cambio EUR/USD." : "Scegli la data."}</div>`;
-    return;
-  }
-
-  const qd = t.quote + q;
-  const pz = (t.pz * t.quote + p * q + c * (usd ? fx : 1)) / qd;
-  const tot = usd ? p * q / fx + c : p * q + c;
-  const freccia = `<span class="ms">arrow_forward</span>`;
-  $("acqPrev").innerHTML =
-    `<div class="inch-sopra"><span>Spendi${c ? ", commissioni incluse" : ""}</span><span>${esc(t.nome)}</span></div>` +
-    `<div class="inch-big" style="font-size:38px;line-height:44px;margin:4px 0 8px">${eur(tot)}</div>` +
-    `<div class="acq-row"><span>Quote</span><b>${acqQ(t.quote)}${freccia}${acqQ(qd)}</b></div>` +
-    `<div class="acq-row"><span>Pz. carico</span><b>${acqFmt(t.pz, 2)}${freccia}${acqFmt(pz, 2)} ${acqSym(t.valuta)}</b></div>` +
-    (usd ? `<div class="acq-row"><span>In dollari</span><b>${acqFmt(p*q, 2)} $ a ${acqFmt(fx, 4)}</b></div>` : ``) +
-    (acqConto ? `<div class="acq-row"><span>Scalato da</span><b>${esc(acqConto)}</b></div>` : ``);
+/* ── vassoio ── */
+let acqFirma = "";
+const ACQ_ALT = 40;
+function acqVassoio(forza){
+  const V = acqVoci(), box = $("acqVas");
+  [...$("acqModo").children].forEach(b => { const on = b.dataset.k === acqModo; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  $("acqTit").querySelectorAll("[data-n]").forEach(b => { const on = V.some(x => x.n === b.dataset.n); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  $("acqConti").innerHTML = [""].concat(acq.conti).map(c =>
+    `<button class="chip rip${c === (acqContoDi[acqModo] || "") ? " on" : ""}" data-c="${esc(c)}">${c ? esc(c) : "Non scalare"}</button>`).join("");
+  // non si ridisegna mentre stai girando una rotella, solo se cambia cosa c'è dentro
+  const firma = acqModo + JSON.stringify(V.map(x => [x.n, !!x.tasti, box.clientWidth > 0]));
+  if(!forza && firma === acqFirma && box.isConnected && box.children.length){ acqPrezzi(); return; }
+  acqFirma = firma;
+  box.className = "acq-vas n" + Math.min(3, V.length);
+  box.innerHTML = V.length ? V.map(x => { const t = acqTitolo(x.n); return `<div class="acq-col" data-col="${esc(x.n)}">
+      <button type="button" class="acq-via" data-via="${esc(x.n)}" aria-label="Togli ${esc(x.n)}"><span class="ms">close</span></button>
+      ${acqLogo(t)}<b class="acq-n" title="${esc(x.n)}">${esc(acqNome(x.n))}</b>
+      ${x.tasti ? `<div class="acq-man"><input type="text" inputmode="decimal" data-q="${esc(x.n)}" value="${x.q ? String(x.q).replace(".", ",") : ""}" placeholder="0" aria-label="Quote di ${esc(x.n)}" autocomplete="off"></div>`
+        : `<div class="acq-rw"><i></i><div class="acq-ruota" data-r="${esc(x.n)}" tabindex="0" role="spinbutton" aria-label="Quote di ${esc(x.n)}"></div></div>`}
+      <button type="button" class="acq-tasti" data-tasti="${esc(x.n)}">quote<span class="ms">${x.tasti ? "unfold_more" : "keyboard"}</span></button>
+      <label class="acq-pr"><span>${acqSym(t.valuta)}</span><input type="text" inputmode="decimal" data-p="${esc(x.n)}" value="${esc(x.p || "")}" placeholder="prezzo" aria-label="Prezzo di ${esc(x.n)}" autocomplete="off"></label>
+      <small class="acq-sub" data-s="${esc(x.n)}"></small></div>`; }).join("")
+    : `<div class="acq-qui"><span class="ms">place_item</span>Trascina qui un titolo, o toccalo</div>`;
+  V.forEach(x => { if(!x.tasti) acqRuota([...box.querySelectorAll("[data-r]")].find(e => e.dataset.r === x.n), x); });
+  acqPrezzi();
 }
 
-$("acqTit").onclick = e => {
-  const b = e.target.closest("[data-n]"); if(!b) return;
-  acqTit = acqTit === b.dataset.n ? "" : b.dataset.n;
-  [...$("acqTit").children].forEach(x => x.classList.toggle("on", x.dataset.n === acqTit));
-  acqAnteprima();
-};
-$("acqConti").onclick = e => {
-  const b = e.target.closest("[data-c]"); if(!b) return;
-  acqConto = b.dataset.c;
-  [...$("acqConti").children].forEach(x => x.classList.toggle("on", x.dataset.c === acqConto));
-  acqAnteprima();
-};
-["acqQ","acqP","acqC","acqFx","acqD"].forEach(id => $(id).addEventListener("input", acqAnteprima));
-
-$("acqGo").onclick = () => {
-  if(acqInvio || $("acqGo").disabled) return;
-  const t = acqTitolo();
-  const dati = {
-    titolo: acqTit, data: $("acqD").value,
-    quote: acqNum($("acqQ").value), prezzo: acqNum($("acqP").value),
-    commissioni: $("acqC").value.trim() ? acqNum($("acqC").value) : 0,
-    cambio: t && t.valuta === "USD" ? acqNum($("acqFx").value) : null,
-    conto: acqConto,
-    idem: Date.now() + "-" + Math.random().toString(36).slice(2)
+/* rotella delle quote: da 0 in su, si aggiorna mentre gira */
+function acqRuota(el, x){
+  if(!el) return;
+  const q0 = Math.max(0, Math.round(x.q || 0)), N = Math.max(60, q0 * 2 + 20);
+  let h = ""; for(let i = 0; i <= N; i++) h += `<div class="acq-o">${i}</div>`;
+  el.innerHTML = h;
+  let sel = -1, pronto = false;
+  const segna = i => { if(i === sel) return false; if(el.children[sel]) el.children[sel].classList.remove("sel"); el.children[i].classList.add("sel"); sel = i;
+    el.setAttribute("aria-valuenow", i); return true; };
+  el.setAttribute("aria-valuemin", 0); el.setAttribute("aria-valuemax", N);
+  const posa = () => { el.scrollTop = q0 * ACQ_ALT; };
+  segna(q0); posa();
+  requestAnimationFrame(() => { posa(); setTimeout(() => { pronto = true; }, 100); });
+  el.onscroll = () => {
+    if(!pronto || !el.clientHeight || acqInvio) return;
+    if(segna(Math.max(0, Math.min(N, Math.round(el.scrollTop / ACQ_ALT))))){ x.q = sel; acqTocca(); vibra("rotella"); acqAnteprima(); }
   };
-  acqInvio = true; $("acqGo").disabled = true; $("acqGoTxt").textContent = "Scrivo nel foglio…";
-  $("acqErr").innerHTML = "";
-  const fine = () => { acqInvio = false; $("acqGoTxt").textContent = "Registra acquisto"; };
-  google.script.run
-    .withSuccessHandler(r => {
-      fine();
-      if(!r.ok){ $("acqErr").innerHTML = `<div class="err"><span>${esc(r.errore)}</span></div>`; acqAnteprima(); return; }
-      vibra("ok");
-      toast(r.titolo + ": " + acqQ(r.quoteDopo) + " q a " + acqFmt(r.pzDopo, 2) + " " + acqSym(r.valuta) +
-            (r.conto ? " · −" + eur(r.controvaloreEur) + " da " + r.conto : ""));
-      $("acqQ").value = ""; $("acqP").value = ""; $("acqC").value = "";
-      invalida("port");                           // il portafoglio va riletto
-      caricaAcquisto(true); caricaPortafoglio(false, true);
-    })
-    .withFailureHandler(err => {
-      fine();
-      $("acqErr").innerHTML = `<div class="err"><span>${esc(err.message||err)}</span></div>`;
-      acqAnteprima();
-    })
-    .registraAcquisto(dati);
+  const vai = i => el.scrollTo({ top:Math.max(0, Math.min(N, i)) * ACQ_ALT, behavior:"smooth" });
+  el.onclick = e => { const o = e.target.closest(".acq-o"); if(o) vai([...el.children].indexOf(o)); };
+  el.onkeydown = e => { const d = { ArrowUp:-1, ArrowDown:1, PageUp:-10, PageDown:10 }[e.key]; if(d){ e.preventDefault(); vai(sel + d); } };
+}
+const acqTocca = () => { if(acqModo === "pac") acqPacToccato = true; };
+function acqMetti(n, modo){
+  if(acqInvio || !acqTitolo(n)) return;
+  if(modo) acqModo = modo;
+  if(!acqVoci().some(x => x.n === n)){ acqVoci().push({ n:n, q:1 }); acqTocca(); vibra("ok"); }
+  acqVassoio();
+}
+function acqTogli(n){ if(acqInvio) return; acqCar[acqModo] = acqVoci().filter(x => x.n !== n); acqTocca(); vibra("tap"); acqVassoio(); }
+
+/* ── conti dell'anteprima ── */
+function acqConti(){
+  const L = acqVoci().filter(x => x.q > 0), fx = acqNum($("acqFx").value);
+  const righe = L.map(x => { const t = acqTitolo(x.n), usd = t.valuta === "USD", p = acqNum(x.p);
+    return { x:x, t:t, usd:usd, p:p, eur: usd ? p * x.q / fx : p * x.q }; });
+  const netto = righe.reduce((s, r) => s + r.eur, 0), c = $("acqC").value.trim() ? acqNum($("acqC").value) : 0;
+  // le commissioni si dividono in proporzione, al centesimo: l'ultimo prende il resto
+  let resto = Math.round(c * 100);
+  righe.forEach((r, i) => { const k = i === righe.length - 1 ? resto : Math.round(c * 100 * r.eur / netto); r.c = k / 100; resto -= k; });
+  const err = !acqVoci().length ? "Metti un titolo nel vassoio." : !L.length ? "Scegli quante quote." :
+    righe.some(r => !(r.p > 0)) ? "Manca il prezzo di " + acqNome(righe.find(r => !(r.p > 0)).t.nome) + "." :
+    !(c >= 0) ? "Commissioni non valide." : righe.some(r => r.usd) && !(fx > 0) ? "Inserisci il cambio EUR/USD." : !$("acqD").value ? "Scegli la data." : "";
+  return { righe:righe, fx:fx, c:c, tot:netto + c, err:err };
+}
+function acqRataDelMese(){
+  const m = $("acqD").value.slice(0,7);
+  return acqModo === "pac" && m ? acqRate().find(r => r.d.slice(0,7) === m) : null;
+}
+function acqAnteprima(){
+  if(!acq || acqInvio) return;
+  const S = acqConti(), pac = acqModo === "pac", conto = acqContoDi[acqModo] || "";
+  $("acqFxBox").style.display = acqVoci().some(x => acqTitolo(x.n).valuta === "USD") ? "" : "none";
+  $("acqContoHint").textContent = conto ? "nel mese dell'acquisto" : "facoltativo";
+  $("acqClab").textContent = S.righe.length > 1 ? "Commissioni totali €" : "Commissioni €";
+  document.querySelectorAll("#acqVas [data-s]").forEach(e => { const r = S.righe.find(k => k.x.n === e.dataset.s);
+    e.textContent = r && r.eur > 0 && isFinite(r.eur) ? eur0(r.eur) : r ? "" : "saltato"; });
+  const gia = acqRataDelMese();
+  $("acqGia").innerHTML = gia ? `<div class="avv"><span class="ms">event_available</span><span>La rata di ${MESI[+gia.d.slice(5,7)-1].toLowerCase()} c'è già: ${eur0(gia.tot)} il ${dataCorta(gia.d)}.</span></div>` : ``;
+  $("acqGo").disabled = !!S.err;
+  $("acqGoTxt").textContent = pac ? "Registra la rata" : S.righe.length > 1 ? "Registra " + S.righe.length + " acquisti" : "Registra acquisto";
+  $("acqPrev").className = S.err ? "carta acq-prev" : "inch acq-prev";
+  if(S.err){ $("acqPrev").innerHTML = `<div class="acq-vuota"><span class="ms">info</span>${esc(S.err)}</div>`; return; }
+  const fr = `<span class="ms">arrow_forward</span>`;
+  $("acqPrev").innerHTML = `<div class="inch-sopra"><span>Spendi${S.c ? ", commissioni incluse" : ""}</span><span>${conto ? "da " + esc(conto) : ""}</span></div>
+    <div class="inch-big" style="font-size:38px;line-height:44px;margin:4px 0 8px">${eur(S.tot)}</div>` +
+    S.righe.map(r => { const q = r.t.quote + r.x.q, pz = ((r.t.pz || 0) * r.t.quote + r.p * r.x.q + r.c * (r.usd ? S.fx : 1)) / q;
+      return `<div class="acq-row"><span>${esc(acqNome(r.t.nome))}</span><b>${acqQ(r.t.quote)}${fr}${acqQ(q)} quote<small>carico ${acqFmt(r.t.pz || 0, 2)}${fr}${acqFmt(pz, 2)} ${acqSym(r.t.valuta)}</small></b></div>`; }).join("");
+}
+
+/* ── tocchi, campi, trascinamento ── */
+$("acqModo").onclick = e => { const b = e.target.closest("[data-k]"); if(!b || acqInvio || !acq || b.dataset.k === acqModo) return; vibra("tap"); acqModo = b.dataset.k; $("acqErr").innerHTML = ""; acqVassoio(); };
+$("acqVas").onclick = e => {
+  const v = e.target.closest("[data-via]"); if(v){ acqTogli(v.dataset.via); return; }
+  const k = e.target.closest("[data-tasti]"); if(!k || acqInvio) return;
+  const x = acqVoci().find(y => y.n === k.dataset.tasti); x.tasti = !x.tasti; if(!x.tasti) x.q = Math.round(x.q || 0);
+  acqVassoio();
+  if(x.tasti){ const i = [...$("acqVas").querySelectorAll("[data-q]")].find(y => y.dataset.q === x.n); i.focus(); i.select(); }
 };
+$("acqVas").addEventListener("input", e => {
+  const d = e.target.dataset, x = acqVoci().find(y => y.n === (d.q || d.p)); if(!x) return;
+  if(d.q){ const q = acqNum(e.target.value); x.q = q > 0 ? q : 0; acqTocca(); }
+  else { x.p = e.target.value; x.man = !!x.p.trim(); }
+  acqAnteprima();
+});
+$("acqConti").onclick = e => {
+  const b = e.target.closest("[data-c]"); if(!b || acqInvio) return;
+  acqContoDi[acqModo] = b.dataset.c;
+  [...$("acqConti").children].forEach(x => x.classList.toggle("on", x === b));
+  acqAnteprima();
+};
+["acqC","acqFx","acqD"].forEach(id => $(id).addEventListener("input", acqAnteprima));
+
+/* Trascinare: di lato l'elenco scorre, verso il basso il titolo si stacca e segue
+   il dito fino al vassoio (o su «Rata del PAC» / «Acquisto»). Un tocco fa lo stesso. */
+(() => {
+  let g = null, fatto = 0;
+  const sopra = (el, x, y, m) => { const r = el.getBoundingClientRect(); return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m; };
+  const fine = (e, lascia) => {
+    if(!g) return; const k = g; g = null;
+    if(!k.ombra) return;
+    fatto = Date.now(); k.ombra.remove(); k.b.classList.remove("presa"); $("acqVas").classList.remove("qui");
+    [...$("acqModo").children].forEach(b => b.classList.remove("qui"));
+    if(!lascia) return;
+    const t = [...$("acqModo").children].find(b => sopra(b, e.clientX, e.clientY, 0));
+    if(t) acqMetti(k.b.dataset.n, t.dataset.k); else if(sopra($("acqVas"), e.clientX, e.clientY, 20)) acqMetti(k.b.dataset.n);
+  };
+  $("acqTit").addEventListener("pointerdown", e => {
+    const b = e.target.closest("[data-n]"); if(!b || acqInvio || e.button || g) return;
+    g = { b:b, x:e.clientX, y:e.clientY, id:e.pointerId };
+  });
+  window.addEventListener("pointermove", e => {
+    if(!g || e.pointerId !== g.id) return;
+    if(!g.ombra){
+      const dx = Math.abs(e.clientX - g.x), dy = Math.abs(e.clientY - g.y);
+      if(Math.max(dx, dy) < 7) return;
+      if(e.pointerType !== "mouse" && dx > dy) { g = null; return; }     // sta scorrendo l'elenco
+      g.ombra = g.b.cloneNode(true); g.ombra.className = "chip acq-ch acq-ombra"; document.body.appendChild(g.ombra);
+      g.b.classList.add("presa"); vibra("tap");
+    }
+    g.ombra.style.transform = `translate(${e.clientX}px,${e.clientY}px) translate(-50%,-70%) scale(1.06)`;
+    const tab = [...$("acqModo").children].find(b => sopra(b, e.clientX, e.clientY, 0));
+    [...$("acqModo").children].forEach(b => b.classList.toggle("qui", b === tab));
+    $("acqVas").classList.toggle("qui", !tab && sopra($("acqVas"), e.clientX, e.clientY, 20));
+  });
+  window.addEventListener("pointerup", e => { if(g && e.pointerId === g.id) fine(e, true); });
+  window.addEventListener("pointercancel", e => { if(g && e.pointerId === g.id) fine(e, false); });
+  $("acqTit").addEventListener("dragstart", e => e.preventDefault());
+  $("acqTit").onclick = e => {
+    const b = e.target.closest("[data-n]"); if(!b || Date.now() - fatto < 350) return;
+    if(acqVoci().some(x => x.n === b.dataset.n)) acqTogli(b.dataset.n); else acqMetti(b.dataset.n);
+  };
+})();
+
+/* ── registra: un titolo dopo l'altro ──
+   Se la rete cade a metà non si sa se il foglio ha scritto: prima di riprovare
+   si rileggono le quote, così lo stesso acquisto non entra due volte. */
+$("acqGo").onclick = async () => {
+  if(acqInvio || $("acqGo").disabled) return;
+  const S = acqConti(); if(S.err) return;
+  const modo = acqModo, conto = acqContoDi[modo] || "", data = $("acqD").value, gia = acqRataDelMese();
+  if(gia && !acqFatte.some(x => x.m === modo) && !await chiedi("Un'altra rata?", "La rata di " + MESI[+gia.d.slice(5,7)-1].toLowerCase() + " è già registrata (" + dataCorta(gia.d) + "). Ne aggiungo una seconda?", "event_repeat", "Registra lo stesso")) return;
+  if(acqInvio) return;
+  acqInvio = true; $("acqGo").disabled = true; $("buyBox").classList.add("acq-lav"); $("acqErr").innerHTML = "";
+  const uguale = (a, b) => Math.abs(a - b) < 1e-6;
+  let errore = "", scritti = 0;
+  try{
+    $("acqGoTxt").textContent = "Controllo le quote…";
+    let ora = await api("acqStato", [], null, 45000);
+    const quoteOra = n => { const t = ora.titoli.find(y => y.nome === n); return t ? Number(t.quote) : 0; };
+    for(let i = 0; i < S.righe.length; i++){
+      const r = S.righe[i], x = r.x;
+      const segna = () => { acqFatte.push({ n:x.n, q:x.q, m:modo }); acqCar[modo] = acqCar[modo].filter(y => y !== x); scritti++; };
+      if(x.dubbio && uguale(quoteOra(x.n), x.dubbio.prima + x.dubbio.q)){ x.q = x.dubbio.q; segna(); continue; }   // l'altra volta era passato
+      const prima = quoteOra(x.n);
+      $("acqGoTxt").textContent = S.righe.length > 1 ? "Scrivo " + (i + 1) + " di " + S.righe.length + "…" : "Scrivo nel foglio…";
+      let e;
+      try{
+        x.dubbio = { prima:prima, q:x.q };
+        e = await api("registraAcquisto", [{ titolo:x.n, data:data, quote:x.q, prezzo:r.p, commissioni:r.c, cambio:r.usd ? S.fx : null, conto:conto,
+          idem: Date.now() + "-" + Math.random().toString(36).slice(2) }], null, 45000);
+      }catch(err){
+        await new Promise(ok => setTimeout(ok, 2500));
+        ora = await api("acqStato", [], null, 45000).catch(() => { throw new Error(acqNome(x.n) + ": non so se il foglio l'ha scritto. Quando torna la rete tocca di nuovo «Registra»: controllo prima di riscrivere."); });
+        if(uguale(quoteOra(x.n), prima + x.q)){ segna(); continue; }
+        throw new Error(acqNome(x.n) + " non registrato: " + (err.message || err));
+      }
+      if(!e || !e.ok){ delete x.dubbio; throw new Error(acqNome(x.n) + " non registrato: " + (e && e.errore || "errore sconosciuto")); }
+      segna();
+    }
+  }catch(err){ errore = String(err.message || err); }
+  acqInvio = false; $("buyBox").classList.remove("acq-lav");
+  const fatte = acqFatte.filter(x => x.m === modo);
+  if(errore && scritti && modo === "pac") acqPacToccato = true;      // restano solo quelli da scrivere
+  if(scritti){
+    invalida("port");
+    if(errore){                                  // restano solo le commissioni dei titoli ancora da scrivere
+      const k = S.righe.filter(r => acqCar[modo].indexOf(r.x) !== -1).reduce((t, r) => t + r.c, 0);
+      $("acqC").value = k > 0 ? acqFmt(k, 2) : "";
+    }
+    caricaPortafoglio(false, true);
+    if(typeof caricaSchede === "function") caricaSchede(true).catch(() => {});
+    if(typeof ven !== "undefined"){ invalida("sell"); ven = null; }
+  }
+  if(errore) $("acqErr").innerHTML = `<div class="err"><span>${esc((fatte.length ? fatte.map(x => acqNome(x.n)).join(", ") + " già nel foglio. " : "") + errore)}</span></div>`;
+  else {
+    vibra("ok");
+    toast(modo === "pac" ? "Rata registrata" + (fatte.length === S.righe.length ? ": " + eur(S.tot) : "") : fatte.map(x => acqQ(x.q) + " " + acqNome(x.n)).join(", ") + " · " + eur(S.tot));
+    if(modo === "pac"){
+      try{ localStorage.setItem(CHIAVE_PAC, JSON.stringify({ d:data, voci:fatte.map(x => ({ n:x.n, q:x.q })), conto:conto })); }catch(e){}
+      acqPacToccato = false;
+    }
+    acqCar[modo] = []; acqFatte = acqFatte.filter(x => x.m !== modo); $("acqC").value = "";
+  }
+  acqVassoio(true);
+  if(scritti) caricaAcquisto(true);
+};
+
+/* dalla scheda del PAC: «Registra la rata» */
+function vaiAllaRata(){
+  acqModo = "pac"; impostaModo("compra");
+  $("nav").querySelector('[data-v="buy"]').click(); requestAnimationFrame(muoviIndicatore);
+}
 
 async function acqAnnulla(){
   const u = acq && acq.ultimo; if(!u) return;

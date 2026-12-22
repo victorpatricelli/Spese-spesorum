@@ -145,6 +145,7 @@ $("schBody").addEventListener("click", e => {
   if(p[0] === "cat") apriSchedaCategoria(p[1], Number(p[2]), Number(p[3]));
   else if(p[0] === "sp") { const e2 = righeSch()[Number(p[1])]; if(e2) apriSchedaSpesa(e2); }
   else if(p[0] === "mese") apriSchedaMese(Number(p[1]), Number(p[2]));
+  else if(p[0] === "rata") chiudiScheda(vaiAllaRata);
   else if(p[0] === "tit") { const n = p.slice(1).join("|"); chiudiScheda(() => apriTitolo(n)); }
 });
 $("schBody").addEventListener("keydown", e => {
@@ -667,7 +668,8 @@ function apriSchedaPac(){
 }
 function renderPac(box){
   const rate = ratePac();
-  if(!rate.length){ box.innerHTML = vuotoSch("Nessuna rata del PAC nella scheda «Movimenti»."); return; }
+  const vai = `<button type="button" class="cta rip" data-sc="rata" style="margin:12px 0 4px"><span class="ms">autorenew</span><span>Registra una rata</span></button>`;
+  if(!rate.length){ box.innerHTML = vuotoSch("Nessuna rata del PAC nella scheda «Movimenti».") + vai; return; }
   const lista = port && port.posizioni ? port.posizioni.lista : [];
   const prezzo = r => { const p = lista.find(x => x.nome === r.titolo) || lista.find(x => x.ticker && x.ticker === r.ticker);
     return p && p.quote ? p.valore / p.quote : null; };
@@ -703,7 +705,7 @@ function renderPac(box){
         <div class="f sc-f">${r.righe.slice().sort((x, y) => PAC_GAMBE.findIndex(g => g[0] === gamba(x)) - PAC_GAMBE.findIndex(g => g[0] === gamba(y))).map(x => `<span>${esc(gamba(x))} <b>${x.q}</b> × ${x.p.toLocaleString("it-IT", { maximumFractionDigits:2 })}</span>`).join("")}</div></div>`).join("")}
       ${manca ? `<div class="cnota">Per gli ETF non più in portafoglio uso il prezzo d'acquisto.</div>` : ""}</div></section>`;
 
-  box.innerHTML = hero + rataH + storia +
+  box.innerHTML = hero + vai + rataH + storia +
     `<div class="cnota" style="margin-top:12px">Una rata è un giorno in «Movimenti» con un ETF World, uno Europa e uno Emergenti: gli acquisti fatti a mano a parte non contano. Le rate registrate al PC senza app non ci sono.</div>`;
 }
 
@@ -755,6 +757,7 @@ $("pfTessere").onclick = e => {
 };
 function aggiornaTessere(){
   if(!sch || !$("pfTessere")) return;
+  sicuro(acqDaRata);
   const K = oggiK();
   const d12 = (sch.dividendi || []).filter(x => kMese(+x[0].slice(0,4), +x[0].slice(5,7)) > K - 12).reduce((t, x) => t + x[2], 0);
   const r = ratePac(), u = r[r.length-1];

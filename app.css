@@ -1806,3 +1806,45 @@ button.rn-q:active > span{transform:scale(.965);filter:none}
 .barre .tip.sx{left:0;transform:none}
 
 @media (prefers-reduced-motion:reduce){ .rn-q,.rn-q > span,.gg-c{animation:none;transition:none} }
+
+/* ═══════════ Acquisto: vassoio e rotelle (dicembre 2026) ═══════════ */
+.acq-ch{gap:8px;padding:0 14px 0 6px!important;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-x;cursor:grab}
+.acq-ch .pf-av{width:30px;height:30px;border-radius:9px;pointer-events:none}
+.acq-ch .pf-av img{width:19px;height:19px}
+.acq-ch.presa{opacity:.35}
+.acq-ombra{position:fixed;left:0;top:0;z-index:200;height:44px;pointer-events:none;background:var(--paper);box-shadow:0 10px 28px rgba(16,24,40,.28);cursor:grabbing}
+.acq-carta{margin-top:12px;padding:12px}
+.acq-carta .seg button{flex:1 1 0}
+.acq-carta .seg button.qui{background:var(--hl-s);color:var(--hl-t)}
+.acq-carta .avv,#acqGia .avv{margin:10px 0 0}
+.acq-vas{display:grid;gap:8px;margin-top:12px;min-height:150px;border-radius:18px;transition:box-shadow .15s,background-color .15s}
+.acq-vas.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.acq-vas.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.acq-vas.qui{box-shadow:0 0 0 2px var(--pri);background:var(--hl-s)}
+.acq-qui{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1.5px dashed var(--ink-3);border-radius:18px;color:var(--ink-3);font-size:14px;text-align:center}
+.acq-qui .ms{font-size:28px}
+.acq-col{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;padding:12px 8px 10px;border-radius:18px;background:var(--paper);animation:tessera .28s var(--ease-emph) both}
+.acq-via{position:absolute;top:0;right:0;width:40px;height:40px;border:none;background:none;color:var(--ink-3);cursor:pointer;padding:0}
+.acq-via .ms{font-size:18px}
+.acq-n{max-width:100%;margin-top:6px;font-size:14px;line-height:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acq-rw{position:relative;width:100%;max-width:150px;margin-top:4px}
+.acq-rw i{position:absolute;left:0;right:0;top:40px;height:40px;border-radius:13px;background:var(--hl-s)}
+.acq-ruota{position:relative;height:120px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;outline-offset:-2px;border-radius:13px;
+  -webkit-mask-image:linear-gradient(transparent,#000 34%,#000 66%,transparent);mask-image:linear-gradient(transparent,#000 34%,#000 66%,transparent)}
+.acq-ruota::-webkit-scrollbar{display:none}
+.acq-ruota::before,.acq-ruota::after{content:"";display:block;height:40px}
+.acq-o{height:40px;line-height:40px;text-align:center;font-size:17px;color:var(--ink-3);scroll-snap-align:center;cursor:pointer;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}
+.acq-o.sel{font-size:23px;font-weight:600;color:var(--hl-t)}
+.acq-man{width:100%;max-width:150px;height:120px;margin-top:4px;display:flex;align-items:center}
+.acq-man input{width:100%;height:48px;border:none;border-radius:13px;background:var(--hl-s);color:var(--hl-t);font:600 22px var(--f-ui);text-align:center;outline-color:var(--pri)}
+.acq-tasti{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 8px;border:none;background:none;color:var(--ink-3);font:500 12.5px var(--f-ui);cursor:pointer}
+.acq-tasti .ms{font-size:17px}
+.acq-pr{display:flex;align-items:center;gap:3px;width:100%;max-width:150px;height:42px;padding:0 9px;border-radius:12px;background:var(--sheet-2);font-size:14px;color:var(--ink-3)}
+.acq-pr:focus-within{box-shadow:0 0 0 2px var(--pri)}
+.acq-pr input{flex:1;min-width:0;width:100%;border:none;background:none;outline:none;color:var(--ink);font:500 15px var(--f-ui);font-variant-numeric:tabular-nums;text-align:right}
+.acq-sub{margin-top:6px;font-size:13px;line-height:18px;min-height:18px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.acq-row b small{display:block;font-size:12px;font-weight:400;line-height:17px;color:var(--card-text-2)}
+.acq-row b small .ms{font-size:12px;vertical-align:-2px}
+.acq-lav{pointer-events:none}
+.acq-lav .acq-carta,.acq-lav .acq-tit{opacity:.55}
+.acq-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
