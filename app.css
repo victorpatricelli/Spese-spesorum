@@ -1847,4 +1847,3 @@ button.rn-q:active > span{transform:scale(.965);filter:none}
 .acq-row b small .ms{font-size:12px;vertical-align:-2px}
 .acq-lav{pointer-events:none}
 .acq-lav .acq-carta,.acq-lav .acq-tit{opacity:.55}
-.acq-grid{grid-template-columns:repeat(2,minmax(0,1fr))}

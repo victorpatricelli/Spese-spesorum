@@ -45,7 +45,7 @@ function acqLogo(t){
 const acqPacSalvato = () => { try{ return JSON.parse(localStorage.getItem(CHIAVE_PAC)) || null; }catch(e){ return null; } };
 const acqRate = () => typeof ratePac === "function" && typeof sch !== "undefined" && sch ? ratePac() : [];
 function acqDaRata(){
-  if(!acq || acqInvio) return;
+  if(!acq || !acq.oggi || !acq.conti || acqInvio) return;
   const R = acqRate(), u = R[R.length-1], s = acqPacSalvato();
   if(!acqModo) acqModo = !u || u.d.slice(0,7) === acq.oggi.slice(0,7) ? "libero" : "pac";   // rata del mese ancora da fare: si parte da lì
   if(acqContoDi.pac == null || acq.conti.indexOf(acqContoDi.pac) === -1 && acqContoDi.pac)
