@@ -1,7 +1,7 @@
 /* ══════════ PORTAFOGLIO ══════════
    Solo lettura. Obiettivi dalla tabella di sinistra di «Asset Allocation»,
    posizioni da «PORTAFOGLIO», storico da «XIRR». */
-let port = null, periodo = "6M", filtroPos = "Tutti", chAllo = null;
+let port = null, periodo = "6M", filtroPos = "Tutti";
 const PERIODI = [["1M",30],["3M",91],["6M",182],["YTD",null],["1A",365],["Tutto",0]];
 const MESI3N = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
 const pc1 = n => (n*100).toFixed(1).replace(".",",") + "%";
@@ -167,7 +167,7 @@ function graficoStorico(){
       scales:{x:{grid:{display:false},border:{display:false},
           ticks:{maxTicksLimit:5,padding:6,maxRotation:0,autoSkip:true}},
         y:{grid:grid(),border:{display:false},grace:"10%",position:"right",
-          ticks:{padding:6,maxTicksLimit:4,callback:v=>Math.round(v/1000).toLocaleString("it-IT")+"k"}}}}});
+          ticks:{padding:6,maxTicksLimit:4,callback:asseEur}}}}});
 }
 
 /* ── allocazione ──
@@ -283,17 +283,6 @@ function rigaAllo(colore, nome, larghezza, tacca, piede, chip, ritardo){
 function bloccoAllocazione(a){
   const col = coloriVoci();
   const pct = (v, scala) => Math.max(0, Math.min(100, v/scala*100));
-  const voci = vociFinali(a, a.totale);
-  const totVoci = voci.reduce((s,v)=>s+v.attuale,0) || 1;
-
-  const legenda = voci.map(v => `<div><i class="pf-dot" style="background:${col[v.nome]}"></i>
-      <span class="n">${esc(v.nome)}</span><span class="p">${pc1(v.attuale/totVoci)}</span></div>`).join("");
-  const kTot = a.totale >= 1000 ? "€ " + (a.totale/1000).toLocaleString("it-IT",{maximumFractionDigits:1}) + "k" : eur0(a.totale);
-  const ciambella = `<div class="pf-donut">
-      <div class="pf-dbox"><canvas id="cvAllo"></canvas>
-        <div class="pf-dcen"><b>${kTot}</b><span>totale</span></div></div>
-      <div class="pf-leg">${legenda}</div></div>`;
-
   let r = 0;
   const righe = a.classi.filter(c => c.modo!=="off").map(c => {
     const figli = c.figli.filter(f => f.modo!=="off");
@@ -317,22 +306,15 @@ function bloccoAllocazione(a){
           `<b>${pc1(peso(f))}</b> di ${esc(c.nome)} · obiettivo ${pcb(f.quota||0)}%`, chipDelta(f), (r++)*70)
     ).join("");
   }).join("");
-  return ciambella + righe;
+  return `<div id="alloMappa"></div>` + righe;
 }
 
+/* le voci su cui si investe, grandi quanto pesano */
 function graficoAllocazione(){
-  if(!chartDefaults() || !$("cvAllo") || !port.allocazione) return;
-  const col = coloriVoci();
-  const voci = vociFinali(port.allocazione, port.allocazione.totale);
-  const tot = voci.reduce((s,v)=>s+v.attuale,0) || 1;
-  if(chAllo) chAllo.destroy();
-  chAllo = new Chart($("cvAllo"),{type:"doughnut",
-    data:{labels:voci.map(v=>v.nome),datasets:[{data:voci.map(v=>v.attuale),
-      backgroundColor:voci.map(v=>col[v.nome]),borderColor:P.superficie,borderWidth:3,borderRadius:6,
-      spacing:1,hoverOffset:5}]},
-    options:{maintainAspectRatio:false,cutout:"74%",
-      plugins:{legend:{display:false},tooltip:{...tip(),callbacks:{
-        label:c=>c.label+" · "+eur0(c.raw)+" ("+pc1(c.raw/tot)+")"}}}}});
+  if(!$("alloMappa") || !port.allocazione) return;
+  const col = coloriVoci(), voci = vociFinali(port.allocazione, port.allocazione.totale);
+  const tot = voci.reduce((s,v) => s + v.attuale, 0) || 1;
+  disegnaMappa($("alloMappa"), voci.map(v => ({ k:v.nome, a:v.attuale, nome:v.nome, colore:col[v.nome], f:1, val:pc1(v.attuale/tot), sub:eur0(v.attuale) })), 210);
 }
 
 const pcs2 = n => (n>0.00005?"+":n<-0.00005?"−":"") + Math.abs(n*100).toFixed(2).replace(".",",") + "%";
@@ -349,7 +331,7 @@ function prezzoOggi(p){
   if(!(p.quote > 0) || !(p.valore > 0)) return null;
   const e = p.valore / p.quote;
   const fx = typeof acq !== "undefined" && acq && acq.cambio;
-  return valutaTitolo(p) === "USD" && fx > 0 ? { v: e * fx, s: "$ " } : { v: e, s: "€ " };
+  return valutaTitolo(p) === "USD" && fx > 0 ? { v: e * fx, s: "$\u00a0" } : { v: e, s: "€\u00a0" };
 }
 const fmtPrezzo = x => x ? x.s + x.v.toLocaleString("it-IT", {minimumFractionDigits:2, maximumFractionDigits: x.v < 10 ? 3 : 2}) : "";
 
@@ -368,16 +350,15 @@ function renderPortafoglio(){
   const liq = cash ? cash.attuale : Math.max(0, totale - investito);
   const Z = spezza(totale);
   const baseOggi = T ? T.valore - T.varOggi : 0;
-  const chipOggi = T && T.varOggi != null ? `<span class="pill ${T.varOggi>=0?"good":"bad"}">
-      <span class="ms">${T.varOggi>=0?"trending_up":"trending_down"}</span>oggi ${segno(T.varOggi)} · ${pcs(baseOggi?T.varOggi/baseOggi:0)}</span>` : ``;
-  const chipTot = T && T.costo ? `<span class="pill ${T.guadagno>=0?"good":"bad"}">
-      <span class="ms">savings</span>guadagno ${segno(T.guadagno)} · ${pcs(T.guadagno/T.costo)}</span>` : ``;
+  const kv = (n, v, base) => `<div><span>${n}</span><b class="${v >= 0 ? "up" : "down"}-t">${segno(v)}</b><small>${pcs(base ? v/base : 0)}</small></div>`;
+  const chipOggi = T && T.varOggi != null ? kv("Oggi", T.varOggi, baseOggi) : ``;
+  const chipTot = T && T.costo ? kv("Guadagno", T.guadagno, T.costo) : ``;
   const ora = String(p.aggiornato||"").split(" ")[1] || "";
   const hero = `<div class="inch">
       <div class="inch-sopra"><span>Patrimonio totale</span>
         <button class="pf-ref rip" id="pfRef" aria-label="Aggiorna" onclick="caricaPortafoglio(true)"><span class="ms">refresh</span></button></div>
       <div class="inch-big">€ ${Z.i}<small style="margin-left:0">,${Z.c}</small></div>
-      <div class="pf-chips">${chipOggi}${chipTot}</div>
+      ${chipOggi || chipTot ? `<div class="tit-kv">${chipOggi}${chipTot}</div>` : ``}
       ${totale > 0 ? `<div class="pf-comp">
         <i style="flex:${investito} 1 0;background:var(--card-text)"></i>
         <i style="flex:${liq} 1 0;background:var(--hl);animation-delay:120ms"></i></div>
@@ -877,7 +858,7 @@ function graficoSetPasso(){
         afterBody:t => { const r = S[t[0].dataIndex]; return r[2] == null ? "" : "scarto " + segno(r[1] - r[2]); }}}},
       scales:{x:{grid:{display:false}, border:{display:false}, ticks:{maxTicksLimit:4, padding:6, maxRotation:0}},
         y:{grid:grid(), border:{display:false}, grace:"6%", position:"right",
-          ticks:{padding:6, maxTicksLimit:4, callback:v => (v/1000).toLocaleString("it-IT",{maximumFractionDigits:1}) + "k"}}}}});
+          ticks:{padding:6, maxTicksLimit:4, callback:asseEur}}}}});
 }
 
 function graficoSetSett(){

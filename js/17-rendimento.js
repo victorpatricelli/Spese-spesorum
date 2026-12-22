@@ -5,7 +5,7 @@
    e dalla riga «Risparmio Investito». */
 
 const CHIAVE_VISTA = "spese:vistaport";
-let vistaPort = Object.assign({ andam:"valore", metrica:"totale", modo:"lista", compo:"obiettivi" },
+let vistaPort = Object.assign({ andam:"valore", metrica:"totale", modo:"mappa", compo:"obiettivi" },
   (() => { try{ return JSON.parse(localStorage.getItem(CHIAVE_VISTA)) || {}; }catch(e){ return {}; } })());
 const salvaVista = () => { try{ localStorage.setItem(CHIAVE_VISTA, JSON.stringify(vistaPort)); }catch(e){} };
 let chiusiAperti = false, chNw = null;
@@ -143,7 +143,7 @@ function graficoVersato(){
         title:t => mLungo(T[t[0].dataIndex].m), label:c => c.dataset.label + "  " + eur0(c.raw),
         afterBody:t => { const x = T[t[0].dataIndex]; return ["differenza " + segno(x.v - x.cum)]; } } } },
       scales:{ x:asseX, y:{ grid:grid(), border:{display:false}, grace:"8%", position:"right",
-        ticks:{ padding:6, maxTicksLimit:4, callback:v => Math.round(v/1000) + "k" } } } } });
+        ticks:{ padding:6, maxTicksLimit:4, callback:asseEur } } } } });
 }
 
 /* griglia anno × mese col totale dell'anno */
@@ -181,7 +181,7 @@ function posFiltrate(pos){
 }
 function cartaPosizioni(pos){
   return `<section class="sez"><div class="sez-t" style="align-items:center"><b>Posizioni</b>
-      <div class="seg rn-modo" id="posModo">${[["lista","view_list","Elenco"],["mappa","grid_view","Mappa"]].map(x =>
+      <div class="seg rn-modo" id="posModo">${[["mappa","grid_view","Mappa"],["lista","view_list","Elenco"]].map(x =>
         `<button class="${x[0]===vistaPort.modo?"on":""}" data-v="${x[0]}" aria-label="${x[2]}"><span class="ms">${x[1]}</span></button>`).join("")}</div></div>
     <div class="seg" id="posMis" style="margin-bottom:10px">${[["oggi","Oggi"],["totale","Totale"],["peso","Peso"]].map(x =>
       `<button class="${x[0]===vistaPort.metrica?"on":""}" data-m="${x[0]}">${x[1]}</button>`).join("")}</div>
@@ -201,7 +201,8 @@ function disegnaPosizioni(){
       .filter(x => x[0]).map(x => `<i style="flex:${x[0]} 1 0;background:${x[1]}"></i>`).join("")}</div><span class="down-t">${giu} giù</span></div>`
       : `<div class="pf-mvnote" style="margin:0 0 10px"><span class="ms">bedtime</span>Mercati chiusi o prezzi non ancora aggiornati.</div>`;
   }
-  box.innerHTML = testa + (vistaPort.modo === "mappa" ? mappaPosizioni(L, m) : listaPosizioni(L, m));
+  if(vistaPort.modo === "mappa"){ mappaPosizioni(box, L, m); $("posTesta").innerHTML = testa; }
+  else box.innerHTML = testa + listaPosizioni(L, m);
 }
 function listaPosizioni(L, m){
   const maxP = Math.max(...L.map(x => x.peso));
@@ -217,35 +218,22 @@ function listaPosizioni(L, m){
   }).join("") + `</div>`;
 }
 
-/* mappa: area = valore, colore = misura scelta (treemap «squarified») */
-function riquadri(voci, W, H){
-  const tot = voci.reduce((s, x) => s + x.a, 0), out = [];
-  let r = voci.map(x => ({ x:x, a:x.a / tot * W * H })), X = 0, Y = 0, w = W, h = H;
-  const peggio = (fila, lato) => { const s = fila.reduce((t, i) => t + i.a, 0); return Math.max(...fila.map(i => Math.max(lato*lato*i.a/(s*s), s*s/(lato*lato*i.a)))); };
-  while(r.length){
-    const lato = Math.min(w, h); let fila = [r[0]], i = 1;
-    while(i < r.length && peggio(fila.concat(r[i]), lato) <= peggio(fila, lato)) fila.push(r[i++]);
-    const s = fila.reduce((t, k) => t + k.a, 0), sp = s / lato; let o = 0;
-    fila.forEach(k => { const l = k.a / sp; out.push(w >= h ? { x:k.x, l:X, t:Y + o, w:sp, h:l } : { x:k.x, l:X + o, t:Y, w:l, h:sp }); o += l; });
-    if(w >= h){ X += sp; w -= sp; } else { Y += sp; h -= sp; }
-    r = r.slice(fila.length);
-  }
-  return out;
-}
-const NOME_BREVE = [[/msci europe/i, "Europe"], [/emerging/i, "Emergenti"], [/blue owl/i, "Blue Owl"]];
-function mappaPosizioni(L, m){
-  const W = Math.max(280, $("viewPort").clientWidth || 358), H = 340;
-  const voci = L.filter(x => x.p.valore > 0).sort((a, b) => b.p.valore - a.p.valore).map(x => Object.assign({ a:x.p.valore }, x));
+/* mappa: area = valore, colore = misura scelta (disegno in 21-mappe.js) */
+const NOME_BREVE = [[/s&p/i, "S&P 500"], [/msci world/i, "MSCI World"], [/msci europe/i, "Europe"], [/emerging/i, "Emergenti"], [/blue owl/i, "Blue Owl"], [/johnson/i, "J&J"]];
+function mappaPosizioni(box, L, m){
+  const voci = L.filter(x => x.p.valore > 0);
   // la scala dei colori si ferma a un massimo, così un titolo estremo non spegne gli altri
   const tetto = m === "oggi" ? .02 : m === "totale" ? .3 : Math.max(...voci.map(x => x.peso));
-  return `<div class="rn-mappa" style="height:${H}px">${riquadri(voci, W, H).map(q => {
-    const v = q.x[m], f = v == null ? 0 : Math.min(1, Math.abs(v) / tetto), nome = (NOME_BREVE.find(n => n[0].test(q.x.p.nome)) || [0, q.x.p.nome])[1];
-    const c = m === "peso" ? "var(--pri)" : v >= 0 ? "var(--good)" : "var(--bad)";
-    const val = v == null ? "" : m === "peso" ? pc1(v) : m === "oggi" ? pcs2(v) : pcs(v);
-    const gr = q.w > 120 && q.h > 90 ? " g" : q.w < 62 || q.h < 54 ? " p" : "";
-    return `<button type="button" class="rn-q${gr}" data-tit="${esc(q.x.p.nome)}" aria-label="${esc(q.x.p.nome)} ${val}" style="left:${(q.l/W*100).toFixed(3)}%;top:${(q.t/H*100).toFixed(3)}%;width:${(q.w/W*100).toFixed(3)}%;height:${(q.h/H*100).toFixed(3)}%">
-      <span style="background:color-mix(in srgb,${c} ${Math.round(12 + f*34)}%,var(--sheet-2))">${q.w > 34 && q.h > 26 ? `<b>${esc(q.w < 62 ? simboloTicker(q.x.p.ticker) : nome)}</b>` : ``}${q.h > 42 && q.w > 40 ? `<small>${val}</small>` : ``}</span></button>`;
-  }).join("")}</div>`;
+  if(!$("posMappa")) box.innerHTML = `<div id="posTesta"></div><div id="posMappa"></div><div id="posScala"></div>`;
+  disegnaMappa($("posMappa"), voci.map(x => {
+    const v = x[m], e = x[m + "E"];
+    return { k:x.p.nome, a:x.p.valore, nome:(NOME_BREVE.find(n => n[0].test(x.p.nome)) || [0, x.p.nome])[1], breve:simboloTicker(x.p.ticker),
+      colore: m === "peso" ? "var(--pri)" : v >= 0 ? "var(--good)" : "var(--bad)", f: v == null ? 0 : Math.min(1, Math.abs(v) / tetto),
+      val: v == null ? "" : m === "peso" ? pc1(v) : m === "oggi" ? pcs2(v) : pcs(v), sub: e == null ? "" : m === "peso" ? eur0(e) : segno(e),
+      av: avatar(x.p).replace('class="pf-av', 'class="pf-av sm'), attr:["data-tit", x.p.nome] };
+  }), 380);
+  const t = pcb(tetto) + "%";
+  $("posScala").innerHTML = m === "peso" ? `` : `<div class="rn-scala"><span>−${t}</span><i></i><span>+${t}</span></div>`;
 }
 function agganciaPosizioni(){
   const scegli = (id, attr, fa) => { if($(id)) $(id).onclick = e => {
@@ -273,7 +261,7 @@ function bloccoAree(){
   const G = tit.geo.slice().sort((x, y) => y.quota - x.quota);
   const colori = G.map((x, i) => P.slot[ORDINE_COLORI[i % ORDINE_COLORI.length]]);
   const scala = Math.max(...G.map(x => Math.max(x.quota, x.target || 0))) * 1.08 || 1;
-  return `<div class="pf-split" style="margin-top:0">${G.map((x, i) => `<i style="flex:${x.quota} 1 0;background:${colori[i]};animation-delay:${i*50}ms"></i>`).join("")}</div>` +
+  return `<div id="areeMappa"></div>` +
     G.map((x, i) => {
       const d = x.target == null ? null : Math.round((x.quota - x.target) * 1000) / 10;
       const chip = d == null ? `` : Math.abs(d) <= 2 ? `<span class="pf-chip ok">in linea</span>`
@@ -284,7 +272,10 @@ function bloccoAree(){
 }
 function disegnaComposizione(){
   const box = $("cmpBox"); if(!box) return;
-  if(vistaPort.compo === "aree"){ if(chAllo){ chAllo.destroy(); chAllo = null; } box.innerHTML = bloccoAree(); }
+  if(vistaPort.compo === "aree"){
+    box.innerHTML = bloccoAree();
+    disegnaMappa($("areeMappa"), tit.geo.slice().sort((x, y) => y.quota - x.quota).map((x, i) => ({ k:x.nome, a:x.quota, nome:x.nome, colore:P.slot[ORDINE_COLORI[i % ORDINE_COLORI.length]], f:1, val:pc1(x.quota), sub:eur0(x.valore) })), 210);
+  }
   else { box.innerHTML = bloccoAllocazione(port.allocazione); graficoAllocazione(); }
 }
 function agganciaComposizione(){
@@ -330,11 +321,11 @@ function cartaPatrimonio(){
   return `<section class="sez"><div class="carta"><div class="carta-t"><b>Patrimonio nel tempo</b><span>da ${mCorto(S[0].m)}</span></div>
     <div class="pf-delta">${segno(d)}<small class="${d >= 0 ? "up-t" : "down-t"}">${pcs(d / p.nw)} in ${u.k - p.k} mesi</small></div>
     <div class="cbox" style="height:190px;margin-top:12px"><canvas id="cvNw" role="img" aria-label="Patrimonio mese per mese"></canvas></div>
-    ${legenda([["Investito", "var(--pri)"], ["Liquidità", "var(--c4)"]])}</div></section>`;
+    ${legenda([["Investito", "var(--pri)"], ["Liquidità", "color-mix(in srgb,var(--pri) 38%,var(--sheet))"]])}</div></section>`;
 }
 function graficoPatrimonio(){
   if(!$("cvNw") || !chartDefaults()) return;
-  const S = storiaMesi().filter(x => x.nw > 0), liq = P.slot[3];
+  const S = storiaMesi().filter(x => x.nw > 0), liq = P.primario + "61";   // stesso blu, più chiaro
   if(chNw) chNw.destroy();
   chNw = new Chart($("cvNw"), { type:"bar", data:{ labels:S.map(x => mCorto(x.m)), datasets:[
       { label:"Investito", data:S.map(x => x.v), backgroundColor:P.primario, stack:"a", borderRadius:2, categoryPercentage:.9, barPercentage:.85 },
@@ -343,5 +334,5 @@ function graficoPatrimonio(){
       plugins:{ legend:{display:false}, tooltip:{ ...tip(), callbacks:{ title:t => mLungo(S[t[0].dataIndex].m),
         label:c => c.dataset.label + "  " + eur0(c.raw), afterBody:t => ["patrimonio " + eur0(S[t[0].dataIndex].nw)] } } },
       scales:{ x:Object.assign({ stacked:true }, asseX), y:{ stacked:true, grid:grid(), border:{display:false}, position:"right",
-        ticks:{ padding:6, maxTicksLimit:4, callback:v => Math.round(v/1000) + "k" } } } } });
+        ticks:{ padding:6, maxTicksLimit:4, callback:asseEur } } } } });
 }

@@ -32,19 +32,21 @@ function barreMesi(a){
   const piuCaro = a.mensili.indexOf(Math.max(...a.mensili));
   const sel = barraSel != null ? barraSel : piuCaro;
   const alt = 132;                                   // altezza utile in px
-  const linea = tetto > 0 ? `<span class="tetto" style="bottom:${Math.round(tetto / max * alt)}px"><span>budget ${eur0(tetto)}</span></span>` : "";
+  const linea = tetto > 0 ? `<span class="tetto" style="bottom:${Math.round(tetto / max * alt)}px"></span>` : "";
   return `<div class="barre" id="barre">${linea}${a.mensili.map((v,i) => {
       const futuro = corrente && i+1 > mc, inCorso = corrente && i+1 === mc;
       const h = Math.max(4, Math.round(v / max * alt));
       const cls = (futuro || !v ? "zero" : "") + (inCorso ? " corso" : "") + (i === sel ? " sel" : "");
       return `<div data-i="${i}" title="${MESI[i]} · ${eur0(v)}" role="button" aria-label="${MESI[i]} ${eur0(v)}">` +
-        (i === sel && v ? `<span class="tip" style="bottom:${h + 6}px">${eur0(v)}</span>` : "") +
-        `<i class="${cls.trim()}" style="height:${h}px"></i></div>`;
+        (i === sel && v ? `<span class="tip${i > 9 ? " dx" : i < 2 ? " sx" : ""}" style="bottom:${h + 6}px">${eur0(v)}</span>` : "") +
+        // la parte sopra il budget è rossa
+        `<i class="${cls.trim()}" style="height:${h}px">${tetto && v > tetto ? `<s style="height:${Math.max(3, h - Math.round(tetto / max * alt))}px"></s>` : ""}</i></div>`;
     }).join("")}</div>
     <div class="mesi12">${MESI3.map((m,i) => `<span class="${i===sel?"on":""}">${m}</span>`).join("")}</div>
     ${a.mensili[sel] ? `<div class="apri-mese"><button type="button" class="btn tenue rip" data-apri="${sel}">
       <span class="ms">calendar_month</span>Dettagli di ${MESI[sel].toLowerCase()}${a.anno !== new Date().getFullYear() ? " " + a.anno : ""}<span class="ms">chevron_right</span></button></div>` : ""}`;
 }
+let disegnaCatAnno = () => {};
 function renderAnni(){
   const s = stat, anni = s.anni;
   if(!annoSel || !anni.some(x => x.anno === annoSel)) annoSel = anni[anni.length-1].anno;
@@ -60,7 +62,7 @@ function renderAnni(){
   const confr = prec ? (corrente ? a.ytd - prec.ytd : a.totale - prec.totale) : null;
   const confrBase = prec ? (corrente ? prec.ytd : prec.totale) : 0;
   const confrPct = confrBase ? confr / confrBase : 0;
-  const pillConfr = prec ? `<span class="pill ${confr > 0 ? "bad" : "good"}"><span class="ms">${confr > 0 ? "north_east" : "south_east"}</span>${
+  const pillConfr = prec && !Math.round(confrPct*100) ? `<span class="pill neu">come nel ${prec.anno}</span>` : prec ? `<span class="pill ${confr > 0 ? "bad" : "good"}"><span class="ms">${confr > 0 ? "north_east" : "south_east"}</span>${
       confr > 0 ? "+" : confr < 0 ? "−" : ""}${Math.round(Math.abs(confrPct)*100)}% vs ${prec.anno}</span>` : "";
   const piuCaro = a.mensili.indexOf(Math.max(...a.mensili));
   const notaConfr = prec ? `Rispetto al ${prec.anno}${corrente ? " nello stesso periodo" : ""}: <b>${segno(confr)}</b> (allora ${eur0(confrBase)}).` : "Primo anno registrato.";
@@ -100,7 +102,7 @@ function renderAnni(){
       <div class="carta-t"><b>Entrate e uscite</b><span>tocca un flusso</span></div>
       <div id="flussiBox"></div></div></section>
     <section class="sez"><div class="carta">
-      <div class="carta-t"><b>Mese per mese</b><span>tocca una barra</span></div>
+      <div class="carta-t"><b>Mese per mese</b><span>${tetto ? `<i class="gg-tr"></i>budget ${eur0(tetto)}` : "tocca una barra"}</span></div>
       <div id="barreBox">${barreMesi(a)}</div>${piedi}</div></section>
 
     <section class="sez"><div class="carta">
@@ -108,14 +110,23 @@ function renderAnni(){
       <div class="cbox"><canvas id="cvCum" role="img" aria-label="Spesa cumulata per anno"></canvas></div>
       <div class="leg" id="legCum"></div></div></section>
 
-    <section class="sez"><div class="sez-t"><b>Categorie ${a.anno}</b>${prec?`<span>${corrente ? "e quanto nel " + prec.anno + " intero" : "variazione su " + prec.anno}</span>`:``}</div>
-      <div class="carta">${striscia(a.categorie)}<div style="margin-top:6px">${catRighe || `<div class="vuoto">Nessuna categoria.</div>`}</div></div></section>
+    <section class="sez"><div class="sez-t" style="align-items:center"><b>Categorie ${a.anno}</b>${segCat()}</div>
+      <div class="carta" id="catAnnoBox"></div></section>
 
     <section class="sez"><div class="sez-t" style="align-items:center"><b>Tutti gli anni</b>
         <button class="btn testo rip" onclick="ricalcola()"><span class="ms">refresh</span>Ricalcola</button></div>
       <div class="carta" style="padding-top:12px"><table class="tbl" id="tblAnni"><thead><tr>
         <th>Anno</th><th>Totale</th><th>Media</th><th>Picco</th><th>Voci</th>
       </tr></thead><tbody>${righe}</tbody></table></div></section>`;
+  disegnaCatAnno = () => {
+    const box = $("catAnnoBox"), mappa = vistaCat === "mappa" && a.categorie.length; if(!box) return;
+    box.classList.toggle("con-mappa", !!mappa);
+    const seg = box.previousElementSibling.querySelector("[data-segcat]"); if(seg) seg.outerHTML = segCat();
+    if(!mappa){ box.innerHTML = a.categorie.length ? striscia(a.categorie) + `<div style="margin-top:6px">${catRighe}</div>` : `<div class="vuoto">Nessuna categoria.</div>`; return; }
+    box.innerHTML = `<div></div>`;
+    mappaCategorie(box.firstElementChild, a.categorie, "data-catanno", c => eur0(c.valore / (corrente ? s.meseCorrente : 12)) + "/mese", 320);
+  };
+  sicuro(disegnaCatAnno);
   sicuro(aggiornaTesta);
   sicuro(disegnaFlussi);
 
@@ -145,7 +156,7 @@ function renderAnni(){
         tooltip:{...tip(),displayColors:true,boxWidth:8,boxHeight:8,usePointStyle:true,
           callbacks:{label:c=>c.raw==null?null:c.dataset.label+": "+eur0(c.raw)}}},
       scales:{x:{grid:{display:false},border:{display:false},ticks:{padding:4,maxRotation:0,autoSkip:true,autoSkipPadding:6}},
-        y:{grid:grid(),border:{display:false},position:"right",ticks:{maxTicksLimit:5,padding:6,callback:v=>"€"+Math.round(v/1000)+"k"}}}}});
+        y:{grid:grid(),border:{display:false},position:"right",ticks:{maxTicksLimit:5,padding:6,callback:asseEur}}}}});
   $("legCum").innerHTML = ds.slice().reverse().map(d =>
     `<span><i class="lin" style="border-top-color:${d.borderColor};border-top-style:${d.borderDash.length?"dashed":"solid"}"></i>${d.label}</span>`).join("");
 }

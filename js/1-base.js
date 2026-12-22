@@ -318,8 +318,9 @@ let wallet=[], walletCorrente=null;   // pagamenti da Google Wallet da confermar
 
 const $ = id => document.getElementById(id);
 const val = () => calcola(espr);
-const eur = n => "€ " + n.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:"always"});
-const eur0 = n => "€ " + Math.round(n).toLocaleString("it-IT",{useGrouping:"always"});   // € 4.342, non € 4342
+// spazio che non va a capo: «€» non resta mai da solo a fine riga
+const eur = n => "€\u00a0" + n.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:"always"});
+const eur0 = n => "€\u00a0" + Math.round(n).toLocaleString("it-IT",{useGrouping:"always"});   // € 4.342, non € 4342
 const segno = n => (Math.round(n)>0?"+":Math.round(n)<0?"−":"") + eur0(Math.abs(n));
 const it = n => n.toFixed(2).replace(".",",");
 /* Anno della spesa: di solito quello in corso. A gennaio, scegliendo dicembre

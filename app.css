@@ -1716,3 +1716,86 @@ body.tsh-aperto{overflow:hidden}
 .reg-az{display:flex;gap:8px}
 .reg-az .campo{flex:1;min-width:0}
 .reg-az #dupLast{flex:none;width:52px;padding:0;border-radius:50%}
+
+/* ═══════════ Mappe a riquadri e più profondità (dicembre 2026) ═══════════
+   La mappa delle posizioni diventa il modo di vedere «quanto pesa cosa» in
+   tutta l'app. I riquadri dei numeri grandi prendono un azzurro loro, così
+   si distinguono dalle altre carte. */
+.inch{--card-text:#0B1F3F;--card-text-2:#42526B;--card-2:rgba(255,255,255,.55);--card-rule:rgba(4,30,73,.13);--card:#DCE8FD;
+  --good:#1B6B3C;--bad:#B3261E;--good-c:#2F7D4F;--bad-c:#C0392B;
+  background:radial-gradient(120% 140% at 100% 0,#C3D9FD 0,#DCE8FD 46%,#EAF1FE 100%)}
+.inch .pill.neu{color:var(--card-text)}
+:root[data-theme="dark"] .inch{--card-text:#E8F0FC;--card-text-2:#B3C3DA;--card-2:rgba(255,255,255,.1);--card-rule:rgba(211,227,253,.18);--card:#22344D;
+  --good:#7FD6A2;--bad:#FFB0A6;--good-c:#6CC08E;--bad-c:#F08C7E;background:radial-gradient(120% 140% at 100% 0,#2C4A73 0,#22344D 50%,#1F2C3E 100%)}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .inch{--card-text:#E8F0FC;--card-text-2:#B3C3DA;--card-2:rgba(255,255,255,.1);--card-rule:rgba(211,227,253,.18);--card:#22344D;
+  --good:#7FD6A2;--bad:#FFB0A6;--good-c:#6CC08E;--bad-c:#F08C7E;background:radial-gradient(120% 140% at 100% 0,#2C4A73 0,#22344D 50%,#1F2C3E 100%)} }
+/* impostazioni in fondo a destra, non accanto al titolo */
+.t-dx{margin-left:auto}
+/* cifre grandi: proporzionali e raccolte, quelle in colonna restano allineate */
+.inch-big,.q-v,.pf-delta,.st-num,.libro .v,.tit-kv b{font-variant-numeric:proportional-nums}
+.pf-delta,.libro .v{font-weight:600;letter-spacing:-.02em}
+.tit-kv b{font-size:18px;line-height:24px}
+.tit-kv small{font-size:12px;line-height:16px}
+.crow.apri{border-radius:0}
+
+/* la mappa */
+:root{--tmin:10%;--tamp:46%}
+:root[data-theme="dark"]{--tmin:10%;--tamp:36%}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){--tamp:36%} }
+.carta.con-mappa{padding:6px;background:transparent}
+.carta.con-mappa .cnota{padding:0 10px}
+.rn-mappa{border-radius:14px}
+.rn-q small,.rn-q em{font-variant-numeric:proportional-nums}
+.rn-q{padding:2px;transition:left .42s var(--ease-emph),top .42s var(--ease-emph),width .42s var(--ease-emph),height .42s var(--ease-emph);animation:tessera .34s var(--ease-emph) both}
+div.rn-q{cursor:default}
+@keyframes tessera{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.rn-q > span{position:relative;padding:9px 10px;border-radius:12px;transition:background-color .3s var(--ease),transform .12s var(--ease);
+  background-color:color-mix(in srgb,var(--tc) calc(var(--tmin) + var(--tf) * var(--tamp)),var(--sheet-2))}
+.con-mappa,#alloMappa,#areeMappa{--tmin:8%;--tamp:26%}
+button.rn-q:active > span{transform:scale(.965);filter:none}
+.rn-q:focus-visible{outline-offset:-4px;border-radius:14px}
+.rn-q small{color:var(--ink)}
+.rn-q small.s2{font-size:12.5px;line-height:17px;opacity:.85}
+.rn-q.g small.s2{font-size:13px;line-height:18px}
+.rn-q small u{text-decoration:none;font-weight:600}
+.rn-q.p > span{padding:5px 3px 5px 4px}
+.rn-q.p b{letter-spacing:-.03em}
+@media (max-width:979px){ .rn-q.p b{text-overflow:clip} }
+.rn-q em{font-style:normal;margin-bottom:auto;line-height:0}
+.rn-q em .ms{font-size:22px;line-height:1}
+.rn-q.p em .ms{font-size:18px}
+.rn-q em .pf-av{width:30px;height:30px;flex:none}
+.rn-q.g em .pf-av{width:36px;height:36px}
+.rn-q.p em:only-child{margin:auto}
+#alloMappa,#areeMappa{margin:-4px -4px 14px}
+.rn-scala{display:flex;align-items:center;gap:10px;margin:10px 6px 0;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.rn-scala i{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--bad) 56%,var(--sheet-2)),var(--sheet-3),color-mix(in srgb,var(--good) 56%,var(--sheet-2)))}
+
+/* calendario colorato delle spese */
+.gg-tr{display:inline-block;width:16px;border-top:1.5px dashed var(--ink-3);vertical-align:4px;margin-right:6px}
+:root{--gg:var(--pri);--gga:42%}
+:root[data-theme="dark"]{--gg:#2A67C9;--gga:76%}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){--gg:#2A67C9;--gga:76%} }
+.gg-gr{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.gg-c{height:50px;min-width:0;border:none;border-radius:12px;padding:5px 2px 6px;font:inherit;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  background:color-mix(in srgb,var(--gg) calc(8% + var(--f) * var(--gga)),var(--sheet-2));transition:transform .12s var(--ease),box-shadow .15s}
+.gg-c:active{transform:scale(.94)}
+.gg-c.zero{background:var(--sheet-2)}
+.gg-c.fut{background:transparent;box-shadow:inset 0 0 0 1px var(--rule-2)}
+.gg-c small{font-size:11px;line-height:14px;opacity:.78}
+.gg-c b{font-size:13.5px;line-height:17px;font-weight:600;min-height:17px;letter-spacing:-.02em;white-space:nowrap}
+.gg-c.fut b{color:var(--ink-3);font-weight:500}
+.gg-c.oggi small{background:var(--pri);color:var(--on-hl);opacity:1;font-weight:600;border-radius:7px;padding:0 6px}
+.gg-c.sel{box-shadow:inset 0 0 0 2px var(--pri)}
+.gg-leg{display:flex;align-items:center;gap:5px;margin-top:12px;font-size:12px;color:var(--ink-3)}
+.gg-leg i{width:14px;height:14px;border-radius:4px;background:color-mix(in srgb,var(--gg) calc(8% + var(--f) * var(--gga)),var(--sheet-2))}
+.gg-leg .fine{margin-left:auto}
+
+/* barre dell'anno: rosso solo quello che passa il budget, etichette che non si coprono */
+.barre i{overflow:hidden;position:relative}
+.barre i s{position:absolute;left:0;right:0;top:0;background:color-mix(in srgb,var(--bad) 45%,var(--sheet-3))}
+.barre i.sel s{background:var(--bad)}
+.barre .tip.dx{left:auto;right:0;transform:none}
+.barre .tip.sx{left:0;transform:none}
+
+@media (prefers-reduced-motion:reduce){ .rn-q,.rn-q > span,.gg-c{animation:none;transition:none} }

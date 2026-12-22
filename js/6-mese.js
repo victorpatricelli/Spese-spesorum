@@ -11,8 +11,8 @@ function chartDefaults(){
   return true;
 }
 const grid = () => ({ color:P.griglia, drawTicks:false });
-const tip = () => ({ backgroundColor:P.inv, borderWidth:0,
-  titleColor:P.invTesto, bodyColor:P.invTesto, padding:10, cornerRadius:8,
+const tip = () => ({ backgroundColor:P.testo, borderWidth:0,
+  titleColor:P.fondo, bodyColor:P.fondo, padding:{x:12,y:10}, cornerRadius:12, caretSize:0, caretPadding:10,
   displayColors:false, titleFont:{weight:"600",size:12}, bodyFont:{size:12},
   boxPadding:4 });
 function sfuma(ctx, area, hex){
@@ -101,57 +101,13 @@ function graficoProiezione(r){
           label:c=>c.raw==null?null:c.dataset.label+": "+eur0(c.raw)}}},
       scales:{x:{grid:{display:false},border:{display:false},ticks:{maxTicksLimit:7,padding:6,maxRotation:0}},
         y:{grid:grid(),border:{display:false},beginAtZero:true,position:"right",
-          ticks:{padding:6,maxTicksLimit:5,callback:v=>"€"+v.toLocaleString("it-IT")}}}}});
+          ticks:{padding:6,maxTicksLimit:5,callback:asseEur}}}}});
 
   // legenda HTML (l'identità non è mai affidata al solo colore)
   $("legProj").innerHTML = ds.map(d =>
     `<span><i class="lin" style="border-top-color:${d.borderColor};border-top-style:${d.borderDash?(d.borderDash[0]<3?"dotted":"dashed"):"solid"}"></i>${d.label}</span>`).join("");
 }
 
-/* Barre troppo alte (l'affitto del giorno 1 schiaccia tutto il resto):
-   la scala si ferma poco sopra la seconda barra più alta, la barra tagliata
-   porta il suo valore scritto in cima. */
-const barreTagliate = {
-  id:"barreTagliate",
-  afterDatasetsDraw(c, _, o){
-    if(!o.tetto) return;
-    const ctx = c.ctx, meta = c.getDatasetMeta(0), dati = c.data.datasets[0].data;
-    ctx.save(); ctx.font = "700 10.5px " + Chart.defaults.font.family; ctx.textAlign = "center";
-    meta.data.forEach((b, i) => {
-      if(!(dati[i] > o.tetto)) return;
-      const y = c.chartArea.top;
-      ctx.fillStyle = P.carta; ctx.fillRect(b.x - b.width/2 - 1, y + 5, b.width + 2, 3);   // lo "strappo"
-      const t = "€" + Math.round(dati[i]).toLocaleString("it-IT");
-      const w = ctx.measureText(t).width + 10;
-      const x = Math.min(c.chartArea.right - w/2, Math.max(c.chartArea.left + w/2, b.x));
-      ctx.fillStyle = P.inv; ctx.beginPath();
-      if(ctx.roundRect) ctx.roundRect(x - w/2, y - 13, w, 17, 6); else ctx.rect(x - w/2, y - 13, w, 17);
-      ctx.fill(); ctx.fillStyle = P.invTesto; ctx.fillText(t, x, y);
-    });
-    ctx.restore();
-  }
-};
-function graficoGiorni(r){
-  if(!chartDefaults()) return;
-  const oggi = r.giorniTrascorsi, stato = r.stato || "corrente";
-  const ord = r.perGiorno.slice().sort((a,b) => b-a);
-  const tetto = ord[1] > 0 && ord[0] > ord[1]*2.5 ? Math.ceil(ord[1]*1.25/50)*50 : null;
-  if(chDay) chDay.destroy();
-  chDay = new Chart($("cvDay"),{type:"bar",
-    data:{labels:Array.from({length:r.giorniMese},(_,i)=>i+1),
-      datasets:[{data:r.perGiorno,borderRadius:{topLeft:3,topRight:3},borderSkipped:"bottom",maxBarThickness:12,
-        backgroundColor:r.perGiorno.map((_,i)=> stato==="corrente" && (i+1)===oggi ? P.primario
-          : (i+1)>oggi ? P.altro : P.testo3)}]},
-    options:{maintainAspectRatio:false,layout:{padding:{top:16}},
-      plugins:{legend:{display:false},lineaOggi:{indice: stato==="corrente" ? oggi-1 : null},barreTagliate:{tetto},
-        tooltip:{...tip(),callbacks:{
-        title:t=>t[0].label+" "+MESI[r.mese-1].toLowerCase(),
-        label:c=>c.raw?(Number(c.label)>oggi?"programmata "+eur(c.raw):eur(c.raw)):"nessuna spesa"}}},
-      scales:{x:{grid:{display:false},border:{display:false},ticks:{maxTicksLimit:8,padding:4,maxRotation:0}},
-        y:{grid:grid(),border:{display:false},beginAtZero:true,max:tetto || undefined,position:"right",
-          ticks:{maxTicksLimit:4,padding:6,callback:v=>"€"+v.toLocaleString("it-IT")}}}},
-    plugins:[lineaOggi, barreTagliate]});
-}
 
 /* Striscia di composizione: sempre nello stesso ordine di colore (non di classifica),
    così due colori vicini restano distinguibili anche per chi non vede bene i colori.
@@ -299,9 +255,6 @@ function renderRiepilogo(){
     `Il tratteggio aggiunge <b>${eur0(r.ritmo||0)}</b> per ogni giorno ${stato==="corrente"?"dopo oggi":"del mese"}` +
     (straord.num ? `: il tuo ritmo normale, senza ${straord.num} spes${straord.num===1?"a":"e"} una tantum (${eur0(straord.totale)})` : "") +
     (r.ritmoStorico!=null && r.giorniTrascorsi<14 ? `; nei primi giorni pesa anche la media dei mesi scorsi (${eur0(r.ritmoStorico)}/giorno)` : "") + (r.inArrivo ? `, più <b>${eur0(r.inArrivo)}</b> di abbonamenti in arrivo` : "") + ".";
-  const legGiorni = `<div class="leg"><span><i style="background:${P.testo3}"></i>spese fatte</span>` +
-    (stato==="corrente" ? `<span><i style="background:${P.primario}"></i>oggi</span>` : "") +
-    (r.programmate>0 && stato!=="chiuso" ? `<span><i style="background:${P.altro}"></i>con data futura</span>` : "") + `</div>`;
 
   $("sumbody").innerHTML = hero +
     `<section class="sez"><div class="libro">${cel.join("")}</div></section>
@@ -314,11 +267,12 @@ function renderRiepilogo(){
     <section class="sez"><div class="carta">
       <div class="carta-t"><b>Giorno per giorno</b>
         <span>${r.piuCaro.giorno ? "picco il " + r.piuCaro.giorno + " · " + eur0(r.piuCaro.valore) : ""}</span></div>
-      <div class="cbox sm"><canvas id="cvDay" role="img" aria-label="Spese di ogni giorno di ${nomeMese}"></canvas></div>${legGiorni}</div></section>`;
+      <div id="giorniBox"></div></div></section>`;
 
+  sicuro(() => calendarioGiorni(r));
   sicuro(renderCategorie);
   sicuro(aggiornaTesta);
-  if(window.Chart){ graficoProiezione(r); graficoGiorni(r); }
+  if(window.Chart){ graficoProiezione(r); }
   else $("sumbody").insertAdjacentHTML("beforeend",
     `<div class="err"><span>Non riesco a caricare la libreria dei grafici.</span></div>`);
 }
@@ -359,11 +313,14 @@ function renderCategorie(){
         : `<small>senza budget</small>`}</div>
       <span class="ms giu" aria-hidden="true">chevron_right</span></div>`;
   }).join("");
-  $("sumcat").innerHTML = `<div class="sez-t"><b>Categorie</b><span>tocca per i dettagli</span></div>` +
-    (r.categorie.length ? `<div class="carta">${striscia(r.categorie)}<div style="margin-top:6px">${righe}</div>` +
+  $("sumcat").innerHTML = `<div class="sez-t" style="align-items:center"><b>Categorie</b>${segCat()}</div>` +
+    (r.categorie.length ? `<div class="carta${vistaCat === "mappa" ? " con-mappa" : ""}">${vistaCat === "mappa" ? `<div id="catMappa"></div>` : striscia(r.categorie) + `<div style="margin-top:6px">${righe}</div>`}` +
       (r.senzaCategoria ? `<div class="cnota">${eur0(r.senzaCategoria)} sono nel totale ma non qui: la voce scelta non ha una categoria nella scheda «Categorie Spese».</div>` : "") +
       `</div>` : `<div class="vuoto">Nessuna spesa con categoria in questo mese.</div>`) +
     `<button type="button" class="vai-acq rip" id="vaiAbb" style="margin:14px 0 0"><span class="ms">subscriptions</span><span><b>Abbonamenti e casa</b><small>Quanto costano al mese e i prossimi addebiti</small></span><span class="ms">chevron_right</span></button>`;
+  if($("catMappa")) mappaCategorie($("catMappa"), r.categorie, "data-cat", (c, tot) => {
+    const b = r.budget[c.nome];
+    return b ? (c.valore > b ? `<u class="down-t">+${eur0(c.valore - b)} sul budget</u>` : "restano " + eur0(b - c.valore)) : Math.round(c.valore / tot * 100) + "% del mese"; }, 300);
 }
 function apriCategoria(nome){
   vibra("tap");

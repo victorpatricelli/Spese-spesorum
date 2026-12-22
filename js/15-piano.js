@@ -272,7 +272,7 @@ function graficoPiano(){
           return x.anno <= X.annoPens && x.p > 0 ? ["versato " + eur0(x.v), "crescita " + segno(x.p - x.v)] : x.anno > X.annoPens ? ["prelievi " + eur0(X.prelievo) + "/mese"] : ""; } } } },
       scales:{ x:{ grid:{ display:false }, border:{ display:false }, ticks:{ maxTicksLimit:6, padding:6, maxRotation:0 } },
         y:{ grid:grid(), border:{ display:false }, grace:"6%", position:"right", min: X.finito ? undefined : 0,
-          ticks:{ padding:6, maxTicksLimit:5, callback:v => Math.abs(v) >= 1e6 ? (v/1e6).toLocaleString("it-IT",{ maximumFractionDigits:1 }) + "M" : Math.round(v/1000) + "k" } } } } });
+          ticks:{ padding:6, maxTicksLimit:5, callback:asseEur } } } } });
 }
 
 /* ── riquadro delle impostazioni ── */
@@ -350,9 +350,9 @@ function heroWealth(){
   return `<div class="inch">
     <div class="inch-sopra"><span>Patrimonio oggi</span><span>${new Date().getFullYear() - I.nascita} anni</span></div>
     <div class="inch-big">€ ${Z.i}<small style="margin-left:0">,${Z.c}</small></div>
-    <div class="pf-chips">
-      ${anno ? `<span class="pill ${tot >= 0 ? "good" : "bad"}"><span class="ms">add_card</span>versati nel ${anno} ${segno(tot)}</span>` : ``}
-      <span class="pill neu"><span class="ms">elderly</span>a ${I.pensione} anni ~${eur0(Math.max(0, X.alla.p))}</span></div>
+    <div class="tit-kv">
+      ${anno ? `<div><span>Versati nel ${anno}</span><b class="${tot >= 0 ? "up" : "down"}-t">${segno(tot)}</b></div>` : ``}
+      <div><span>A ${I.pensione} anni, stima</span><b>${eur0(Math.max(0, X.alla.p))}</b></div></div>
     <div class="inch-bar"><i style="width:${(quota*100).toFixed(1)}%"></i></div>
     <div class="inch-righe"><span>Libertà finanziaria <b>${Math.round(quota*100)}%</b></span><span>obiettivo <b>${eur0(X.liberta)}</b></span></div>
   </div>`;

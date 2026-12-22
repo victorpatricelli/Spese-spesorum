@@ -168,7 +168,7 @@ function renderTitolo(t){
 
   const po = prezzoOggi(t);
   // confronto col carico solo se sono nella stessa valuta
-  const dPz = po && t.pz > 0 && (po.s === "$ ") === (t.valuta === "USD") ? po.v / t.pz - 1 : null;
+  const dPz = po && t.pz > 0 && (po.s === "$\u00a0") === (t.valuta === "USD") ? po.v / t.pz - 1 : null;
   const Z = spezza(valore);
   const oggi = t.varOggi != null && isFinite(t.varOggi)
     ? `<span class="pill ${t.varOggi >= 0 ? "good" : "bad"}"><span class="ms">${t.varOggi >= 0 ? "trending_up" : "trending_down"}</span>oggi ${segno(t.varOggi)}${
@@ -180,7 +180,7 @@ function renderTitolo(t){
         <span class="pill ${guadagno >= 0 ? "good" : "bad"}"><span class="ms">savings</span>${segno(guadagno)} · ${pcs(pct(guadagno))}</span>${oggi}</div>
       <div class="tit-kv">
         <div><span>Prezzo oggi</span><b>${po ? fmtPrezzo(po) : "—"}</b>${dPz != null ? `<small>${pcs(dPz)} sul carico</small>` : ``}</div>
-        <div><span>Prezzo di carico</span><b>${t.pz ? (t.valuta === "USD" ? "$ " : "€ ") + t.pz.toLocaleString("it-IT",{maximumFractionDigits:2}) : "—"}</b></div>
+        <div><span>Prezzo di carico</span><b>${t.pz ? (t.valuta === "USD" ? "$\u00a0" : "€\u00a0") + t.pz.toLocaleString("it-IT",{maximumFractionDigits:2}) : "—"}</b></div>
         <div><span>Costo</span><b>${eur0(costo)}</b></div>
       </div></div>`;
 
