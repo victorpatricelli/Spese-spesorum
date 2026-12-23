@@ -1,8 +1,11 @@
 /* ══════════ DIVIDENDO ══════════
    Terza voce dell'interruttore Compra / Vendi / Dividendo.
-   Un dividendo netto va (con Vendite.gs) nella scheda «Dividendi» e nella
-   riga «Dividends EUR» della scheda dell'anno. L'ultimo si può annullare. */
-let dvd = null, divTit = "", divInvio = false;
+   Si scrive il lordo: la tassa si calcola al 26% e si può correggere.
+   Il netto va (con Vendite.gs) nella scheda «Dividendi» e nella riga
+   «Dividends EUR» della scheda dell'anno; la tassa (con Tasse.gs) nella
+   scheda «Tasse» e nella riga «Taxes». L'ultimo si può annullare. */
+const DIV_ALIQUOTA = 0.26;   // Fineco mostra il lordo già al netto della ritenuta estera
+let dvd = null, divTit = "", divInvio = false, divTasMia = false;   // divTasMia: tassa scritta a mano
 
 function caricaDividendo(forza, sottofondo){
   if(dvd && !forza){ if(!sottofondo) renderDividendo(); if(!vecchi.div) return; }
@@ -35,11 +38,29 @@ function renderDividendo(){
   divControlla();
 }
 
+/* lordo, tassa e netto ai centesimi; netto = NaN se i numeri non tornano */
+function divConti(){
+  const l = acqNum($("divL").value), t = $("divT").value.trim() ? acqNum($("divT").value) : 0;
+  const lordo = Math.round(l * 100) / 100, tassa = Math.round(t * 100) / 100;
+  return { lordo, tassa, netto: lordo > 0 && tassa >= 0 && tassa < lordo ? Math.round((lordo - tassa) * 100) / 100 : NaN };
+}
+
 function divControlla(){
-  const n = acqNum($("divN").value);
+  if(!divTasMia){
+    const l = acqNum($("divL").value);
+    $("divT").value = l > 0 ? acqFmt(Math.round(l * DIV_ALIQUOTA * 100) / 100, 2) : "";
+  }
+  const c = divConti(), n = c.netto;
+  $("divPrev").className = n > 0 ? "inch acq-prev" : "carta acq-prev";
+  $("divPrev").innerHTML = n > 0
+    ? `<div class="inch-sopra"><span>Netto</span><span>${esc(divTit)}</span></div>` +
+      `<div class="inch-big" style="font-size:38px;line-height:44px;margin:4px 0 8px">${eur(n)}</div>` +
+      `<div class="acq-row"><span>Tassa</span><b>${eur(c.tassa)} (${acqFmt(c.tassa / c.lordo * 100, 1)}%)</b></div>`
+    : `<div class="acq-vuota"><span class="ms">info</span>${!(c.lordo > 0) ? "Inserisci il lordo." :
+        "La tassa deve essere più bassa del lordo."}</div>`;
   $("divGo").disabled = divInvio || !divTit || !(n > 0) || !$("divD").value;
   $("divGoTxt").textContent = divInvio ? "Scrivo nel foglio…" :
-    divTit && n > 0 ? "Registra " + eur(n) + " · " + divTit : "Registra dividendo";
+    divTit && n > 0 ? "Registra " + eur(n) + " netti · " + divTit : "Registra dividendo";
 }
 
 $("divTit").onclick = e => {
@@ -48,11 +69,14 @@ $("divTit").onclick = e => {
   [...$("divTit").children].forEach(x => x.classList.toggle("on", x.dataset.n === divTit));
   divControlla();
 };
-["divN","divD"].forEach(id => $(id).addEventListener("input", divControlla));
+["divL","divD"].forEach(id => $(id).addEventListener("input", divControlla));
+$("divT").addEventListener("input", () => { divTasMia = true; divControlla(); });
+$("divT").addEventListener("blur", () => { if(!$("divT").value.trim()){ divTasMia = false; divControlla(); } });   // svuotata: torna al 26%
 
 $("divGo").onclick = () => {
   if(divInvio || $("divGo").disabled) return;
-  const dati = { titolo: divTit, data: $("divD").value, netto: acqNum($("divN").value),
+  const c = divConti();
+  const dati = { titolo: divTit, data: $("divD").value, lordo: c.lordo, tassa: c.tassa, netto: c.netto,
                  idem: Date.now() + "-" + Math.random().toString(36).slice(2) };
   divInvio = true; divControlla(); $("divErr").innerHTML = "";
   google.script.run
@@ -60,9 +84,10 @@ $("divGo").onclick = () => {
       divInvio = false;
       if(!r.ok){ $("divErr").innerHTML = `<div class="err"><span>${esc(r.errore)}</span></div>`; divControlla(); return; }
       vibra("ok");
-      toast("Dividendo " + r.titolo + ": " + eur(Number(r.netto)));
+      toast("Dividendo " + r.titolo + ": " + eur(Number(r.netto)) + (r.tassa ? " · tassa " + eur(Number(r.tassa)) : ""));
+      if(c.tassa > 0 && r.tassa == null) r.avviso = ((r.avviso || "") + " " + SENZA_TASSE).trim();
       if(r.avviso) $("divErr").innerHTML = `<div class="err"><span>${esc(r.avviso)}</span></div>`;
-      $("divN").value = ""; divTit = "";
+      $("divL").value = ""; $("divT").value = ""; divTasMia = false; divTit = "";
       caricaDividendo(true);
     })
     .withFailureHandler(err => {
@@ -75,7 +100,7 @@ $("divGo").onclick = () => {
 async function divAnnulla(){
   const u = dvd && dvd.ultimo; if(!u) return;
   const si = await chiedi("Annullare il dividendo?",
-    u.titolo + " · " + eur(Number(u.netto)) + ". Tolto dalla scheda Dividendi e dal mese.", "undo", "Annulla dividendo");
+    u.titolo + " · " + eur(Number(u.netto)) + ". Tolto dalla scheda Dividendi e dal mese, con la sua tassa.", "undo", "Annulla dividendo");
   if(!si) return;
   google.script.run
     .withSuccessHandler(r => {

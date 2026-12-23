@@ -4,6 +4,7 @@
    PORTAFOGLIO, aggiorna la scheda dell'anno e la liquidità, e scrive la
    plus/minusvalenza nella scheda «Vendite». Qui l'anteprima fa gli stessi
    conti per mostrarli prima di confermare. */
+const SENZA_TASSE = "La tassa non è stata scritta nel foglio: aggiungi Tasse.gs in Apps Script e ridistribuisci.";
 let modoOp = "compra", ven = null, venTit = "", venConto = "", venInvio = false;
 
 function impostaModo(m){
@@ -81,16 +82,17 @@ function venAnteprima(){
 
   const q = acqNum($("venQ").value), p = acqNum($("venP").value);
   const c = $("venC").value.trim() ? acqNum($("venC").value) : 0;
+  const tas = $("venTas").value.trim() ? acqNum($("venTas").value) : 0;
   const fx = acqNum($("venFx").value);
   const troppe = !!t && q > t.quote + 1e-9;
-  const ok = !!t && q > 0 && !troppe && p > 0 && c >= 0 && (!usd || fx > 0) && !!$("venD").value;
+  const ok = !!t && q > 0 && !troppe && p > 0 && c >= 0 && tas >= 0 && !(tas > 0 && tas >= (usd ? p * q / fx : p * q) - c) && (!usd || fx > 0) && !!$("venD").value;
   $("venGo").disabled = !ok || venInvio;
   $("venPrev").className = ok ? "inch acq-prev" : "carta acq-prev";
   if(!ok){
     $("venPrev").innerHTML = `<div class="acq-vuota"><span class="ms">info</span>${!t ? "Scegli il titolo." :
       !(q > 0) ? "Inserisci le quote." : troppe ? "Hai solo " + acqQ(t.quote) + " quote." :
       !(p > 0) ? "Inserisci il prezzo." : !(c >= 0) ? "Commissioni non valide." :
-      usd && !(fx > 0) ? "Inserisci il cambio EUR/USD." : "Scegli la data."}</div>`;
+      usd && !(fx > 0) ? "Inserisci il cambio EUR/USD." : !$("venD").value ? "Scegli la data." : "Tassa non valida."}</div>`;
     return;
   }
 
@@ -103,6 +105,8 @@ function venAnteprima(){
     `<div class="inch-sopra"><span>Incassi${c ? ", commissioni tolte" : ""}</span><span>${esc(t.nome)}</span></div>` +
     `<div class="inch-big" style="font-size:38px;line-height:44px;margin:4px 0 8px">${eur(incasso)}</div>` +
     `<div class="acq-row"><span>${plus >= 0 ? "Plusvalenza" : "Minusvalenza"}</span><b class="${plus >= 0 ? "su" : "giu"}">${plus >= 0 ? "+" : "−"}${eur(Math.abs(plus))} (${plus >= 0 ? "+" : "−"}${acqFmt(Math.abs(costo ? plus / costo * 100 : 0), 1)}%)</b></div>` +
+    (tas ? `<div class="acq-row"><span>Tassa trattenuta</span><b>−${eur(tas)}</b></div><div class="acq-row"><span>Ti resta</span><b>${eur(incasso - tas)}</b></div>`
+      : plus > 0 ? `<div class="acq-row"><span>Tassa al 26%, se non hai minus da scalare</span><b>${eur(plus * .26)}</b></div>` : ``) +
     `<div class="acq-row"><span>Costo delle quote vendute</span><b>${eur(costo)}</b></div>` +
     `<div class="acq-row"><span>Quote</span><b>${acqQ(t.quote)}${freccia}${resto > 0 ? acqQ(resto) : "0 · esce da PORTAFOGLIO"}</b></div>` +
     (usd ? `<div class="acq-row"><span>In dollari</span><b>${acqFmt(p*q, 2)} $ a ${acqFmt(fx, 4)}</b></div>` : ``) +
@@ -126,7 +130,7 @@ $("venTutte").onclick = () => {
   $("venQ").value = acqQ(t.quote).replace(/\./g, "");
   venAnteprima();
 };
-["venQ","venP","venC","venFx","venD"].forEach(id => $(id).addEventListener("input", venAnteprima));
+["venQ","venP","venC","venTas","venFx","venD"].forEach(id => $(id).addEventListener("input", venAnteprima));
 
 $("venGo").onclick = () => {
   if(venInvio || $("venGo").disabled) return;
@@ -135,6 +139,7 @@ $("venGo").onclick = () => {
     titolo: venTit, data: $("venD").value,
     quote: acqNum($("venQ").value), prezzo: acqNum($("venP").value),
     commissioni: $("venC").value.trim() ? acqNum($("venC").value) : 0,
+    tassa: $("venTas").value.trim() ? Math.round(acqNum($("venTas").value) * 100) / 100 : 0,
     cambio: t && t.valuta === "USD" ? acqNum($("venFx").value) : null,
     conto: venConto,
     idem: Date.now() + "-" + Math.random().toString(36).slice(2)
@@ -148,9 +153,10 @@ $("venGo").onclick = () => {
       if(!r.ok){ $("venErr").innerHTML = `<div class="err"><span>${esc(r.errore)}</span></div>`; venAnteprima(); return; }
       vibra("ok");
       const pl = Number(r.plus);
-      toast(r.titolo + ": venduto · " + (pl >= 0 ? "+" : "−") + eur(Math.abs(pl)) + (r.conto ? " · " + eur(Number(r.incasso)) + " su " + r.conto : ""));
+      toast(r.titolo + ": venduto · " + (pl >= 0 ? "+" : "−") + eur(Math.abs(pl)) + (r.conto ? " · " + eur(Number(r.incasso) - (Number(r.tassa) || 0)) + " su " + r.conto : ""));
+      if(dati.tassa > 0 && r.tassa == null) r.avviso = ((r.avviso || "") + " " + SENZA_TASSE).trim();
       if(r.avviso) $("venErr").innerHTML = `<div class="err"><span>${esc(r.avviso)}</span></div>`;
-      $("venQ").value = ""; $("venP").value = ""; $("venC").value = "";
+      $("venQ").value = ""; $("venP").value = ""; $("venC").value = ""; $("venTas").value = "";
       venTit = "";
       invalida("port", "buy");                    // quote e portafoglio vanno riletti
       caricaVendita(true); caricaAcquisto(false, true); caricaPortafoglio(false, true);

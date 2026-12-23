@@ -245,6 +245,7 @@
         <div><span class="etich" id="venPlab">Prezzo</span><div class="campo"><span class="ms" id="venPic">sell</span><input type="text" id="venP" inputmode="decimal" placeholder="0,00" autocomplete="off"></div></div>
         <div><span class="etich">Commissioni €</span><div class="campo"><span class="ms">receipt_long</span><input type="text" id="venC" inputmode="decimal" placeholder="0,00" autocomplete="off"></div></div>
         <div><span class="etich">Data</span><div class="campo"><span class="ms">event</span><input type="date" id="venD"></div></div>
+        <div class="full"><span class="etich">Tassa trattenuta €</span><div class="campo"><span class="ms">account_balance</span><input type="text" id="venTas" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Tassa trattenuta in euro"></div></div>
         <div class="full" id="venFxBox" style="display:none"><span class="etich">Cambio EUR/USD</span><div class="campo"><span class="ms">currency_exchange</span><input type="text" id="venFx" inputmode="decimal" placeholder="1,1600" autocomplete="off"></div></div>
       </div>
     </div>
@@ -272,17 +273,19 @@
     <div class="acq-tit" id="divTit"><div class="vuoto" style="width:100%">Carico i titoli…</div></div>
 
     <div class="sez">
-      <div class="passo-n"><i>2</i><b>Accredito</b><span>importo netto, già tassato</span></div>
+      <div class="passo-n"><i>2</i><b>Accredito</b><span>il lordo che vedi su Fineco</span></div>
       <div class="acq-grid">
-        <div><span class="etich">Netto €</span><div class="campo"><span class="ms">euro</span><input type="text" id="divN" inputmode="decimal" placeholder="0,00" autocomplete="off"></div></div>
-        <div><span class="etich">Data</span><div class="campo"><span class="ms">event</span><input type="date" id="divD"></div></div>
+        <div><span class="etich">Lordo €</span><div class="campo"><span class="ms">euro</span><input type="text" id="divL" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Lordo in euro"></div></div>
+        <div><span class="etich">Tassa €</span><div class="campo"><span class="ms">account_balance</span><input type="text" id="divT" inputmode="decimal" placeholder="26%" autocomplete="off" aria-label="Tassa in euro"></div></div>
+        <div class="full"><span class="etich">Data</span><div class="campo"><span class="ms">event</span><input type="date" id="divD"></div></div>
       </div>
     </div>
 
     <div class="sez">
-      <button class="cta rip" id="divGo" disabled><span class="ms">payments</span><span id="divGoTxt">Registra dividendo</span></button>
+      <div class="carta acq-prev" id="divPrev"></div>
+      <button class="cta rip" id="divGo" disabled style="margin-top:12px"><span class="ms">payments</span><span id="divGoTxt">Registra dividendo</span></button>
       <div id="divErr"></div>
-      <p class="div-nota">Va nella scheda «Dividendi» e nella riga «Dividends EUR» del mese.</p>
+      <p class="div-nota">Il netto va in «Dividendi» e «Dividends EUR», la tassa in «Tasse» e «Taxes».</p>
     </div>
 
     <section class="sez">
