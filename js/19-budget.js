@@ -26,15 +26,39 @@ function contiOggi(){
     domani: giorni > 1 ? Math.max(0, libero) / (giorni - 1) : null };
 }
 const cifraGrande = n => { const z = spezza(n); return `€ ${z.i}<small style="margin-left:0">,${z.c}</small>`; };
+/* Quota di domani se da adesso non spendi più. L'ultimo giorno del mese vale il
+   budget del mese dopo (lo stesso di oggi), tolti i suoi abbonamenti. */
+function quotaDomani(C){
+  if(C.domani != null) return { v:C.domani, nuovo:"" };
+  const d = new Date(C.a, C.m, 1), m = d.getMonth()+1, a = d.getFullYear();
+  const arr = haLocale() ? daArrivare(m, a).tot : 0;
+  return { v:Math.max(0, C.tetto - arr) / giorniDelMese(m, a), nuovo:MESI[m-1].toLowerCase() };
+}
+/* La barra: l'onda è quello che puoi ancora spendere oggi, la linea piatta è
+   quello che hai già speso. A ogni spesa scorre dal valore di prima a quello
+   nuovo; il ritardo negativo riprende l'animazione se la carta si ridisegna a metà. */
+const ondaMossa = { da:0, a:null, t:0 };
+const ONDA_D = "M0 14" + Array.from({length:50}, () => "q7 -13 14 0t14 0").join("");
+function barraOnda(resta, stato){
+  const a = Math.min(1, Math.max(0, resta)) * 100;
+  if(ondaMossa.a === null || Math.abs(a - ondaMossa.a) > .05){ ondaMossa.da = ondaMossa.a === null ? 0 : ondaMossa.a; ondaMossa.a = a; ondaMossa.t = Date.now(); }
+  const r = Math.min(900, Date.now() - ondaMossa.t);
+  return `<div class="onda ${stato}" role="img" aria-label="Resta il ${Math.round(a)}% della quota di oggi" style="--da:${ondaMossa.da.toFixed(1)}%;--a:${a.toFixed(1)}%;--r:-${r}ms;--f:-${Date.now() % 2400}ms">
+      <div class="onda-v"><svg viewBox="0 0 1400 28" width="1400" height="28" aria-hidden="true"><path d="${ONDA_D}"/></svg></div><i></i><u></u></div>`;
+}
 function cartaQuota(C, meseRiga){
   const pct = C.quota > 0 ? C.oggi / C.quota : C.oggi > 0 ? 9.99 : 0, oltre = C.tot - C.tetto;
   const pill = C.senza ? `<span class="pill bad"><span class="ms">error</span>${oltre > 0 ? "mese oltre di " + eur0(oltre) : "budget quasi finito"}</span>`
     : C.quota <= 0 ? `<span class="pill bad"><span class="ms">block</span>budget finito</span>`
     : C.resta < 0 ? `<span class="pill bad">${eur0(-C.resta)} oltre la quota</span>` : pct >= .8 ? `<span class="pill warn">quasi finita</span>` : ``;
+  const D = quotaDomani(C), diff = D.v - C.quota;
+  const delta = D.nuovo ? `<small>inizia ${D.nuovo}</small>` : Math.abs(diff) < .005 ? `<small>come oggi</small>`
+    : `<small class="${diff > 0 ? "up-t" : "down-t"}">${diff > 0 ? "+" : "−"}${eur(Math.abs(diff))} rispetto a oggi</small>`;
   return `<div class="inch-sopra"><span>${C.senza ? "Oggi puoi spendere, una tantum escluse" : "Oggi puoi spendere"}</span><span class="ms q-vai" aria-hidden="true">chevron_right</span></div>
-    <div class="q-top" style="margin-top:2px"><div class="q-v">${cifraGrande(Math.max(0, C.resta))}</div><div class="q-r">${pill}</div></div>
-    <div class="inch-bar"><i class="${pct > 1 ? "bad" : pct >= .8 ? "warn" : "good"}" style="width:${Math.min(100, Math.max(0, pct*100)).toFixed(1)}%"></i></div>
-    <div class="inch-righe"><span>Spesi oggi <b>${eur(C.oggi)}</b></span><span>quota ${eur0(C.quota)}</span></div>${meseRiga}`;
+    <div class="q-top q-oggi"><div class="q-v">${cifraGrande(Math.max(0, C.resta))}</div><div class="q-r">${pill}</div></div>
+    ${barraOnda(C.quota > 0 ? C.resta / C.quota : 0, pct > 1 || C.quota <= 0 ? "bad" : pct >= .8 ? "warn" : "good")}
+    <div class="inch-righe"><span>Spesi oggi <b>${eur(C.oggi)}</b></span><span>su ${eur(C.quota)}</span></div>
+    <div class="q-dom"><span class="ms" aria-hidden="true">wb_twilight</span><div><span>Domani, se ti fermi qui</span>${delta}</div><b>${eur(D.v)}</b></div>${meseRiga}`;
 }
 
 /* ── riquadro «Budget» ── */
@@ -48,7 +72,7 @@ function renderSchedaBudget(box){
   if(!(C.tetto > 0)){ box.innerHTML = `<div class="inch tit-hero"><div class="inch-sopra"><span>Speso finora</span></div><div class="inch-big">${eur0(C.tot)}</div></div>
       <button type="button" class="cta rip sc-largo" id="bgMod" style="margin-top:14px"><span class="ms">edit</span><span>Imposta il budget</span></button>`; agganciaMod(); return; }
   const hero = `<div class="inch tit-hero">${cartaQuota(C, "").replace(/<span class="ms q-vai"[^]*?<\/span>/, `<span>${C.giorni} giorn${C.giorni === 1 ? "o" : "i"} alla fine</span>`)}
-    ${kvHtml([["Restano nel mese", C.libero >= 0 ? eur0(C.libero) : "−" + eur0(-C.libero)], ["Se oggi ti fermi, domani", C.domani == null ? "—" : eur0(C.domani) + " al giorno"]])}</div>`;
+    ${kvHtml([["Restano nel mese", C.libero >= 0 ? eur0(C.libero) : "−" + eur0(-C.libero)], [C.senza ? "Spese normali" : "Spesi nel mese", eur0(C.speso)]])}</div>`;
 
   const resto = r.proiezione - r.totale - C.arr.tot, fine = r.proiezione, fineN = fine - C.una;
   const esito = x => x > C.tetto ? `<b class="down-t">${eur0(x - C.tetto)} oltre</b>` : `<b class="up-t">${eur0(C.tetto - x)} sotto</b>`;
@@ -183,5 +207,7 @@ $("list").addEventListener("click", ev => {
 })();
 
 // tutta la carta di Oggi apre il budget
+// dopo mezzanotte la carta riparte con la quota del giorno nuovo
+document.addEventListener("visibilitychange", () => { if(!document.hidden) sicuro(renderQuota); });
 $("qcard").addEventListener("click", e => { if(!e.target.closest("[data-azione]") && haLocale()) apriSchedaBudget(); });
 sicuro(renderQuota); sicuro(renderInArrivo);

@@ -1984,3 +1984,27 @@ body.rw-aperto{overflow:hidden}
 @keyframes rwAlza{from{transform:scaleY(0)}}
 @keyframes rwVedi{from{opacity:0}}
 @keyframes rwScopri{from{clip-path:inset(-10px 100% -10px 0)}to{clip-path:inset(-10px -10px -10px 0)}}
+
+/* ═══════════ Oggi: la quota del giorno come un'onda (dicembre 2026) ═══════════ */
+.q-oggi{margin-top:4px;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.q-oggi .q-v{font-size:56px;line-height:60px}
+.q-oggi .q-v small{font-size:28px}
+.onda{position:relative;height:28px;margin-top:12px;--col:var(--good-c)}
+.onda.warn{--col:var(--warn)}.onda.bad{--col:var(--bad-c)}
+.onda-v{position:absolute;left:0;top:0;bottom:0;width:var(--a);overflow:hidden;border-radius:4px;animation:ondaL .9s var(--ease-emph) var(--r) both}
+.onda-v svg{display:block;animation:ondaS 2.4s linear var(--f) infinite}
+.onda-v path{fill:none;stroke:var(--col);stroke-width:7;stroke-linejoin:round}
+.onda i{position:absolute;top:0;bottom:0;left:clamp(0px,calc(var(--a) - 2px),calc(100% - 5px));width:5px;border-radius:3px;background:var(--col);animation:ondaP .9s var(--ease-emph) var(--r) both}
+.onda u{position:absolute;right:0;top:10.5px;height:7px;left:min(calc(var(--a) + 9px),100%);border-radius:4px;background:var(--card-rule);animation:ondaT .9s var(--ease-emph) var(--r) both}
+.onda.bad u{background:color-mix(in srgb,var(--col) 38%,transparent)}
+@keyframes ondaL{from{width:var(--da)}}
+@keyframes ondaP{from{left:clamp(0px,calc(var(--da) - 2px),calc(100% - 5px))}}
+@keyframes ondaT{from{left:min(calc(var(--da) + 9px),100%)}}
+@keyframes ondaS{from{transform:translateX(-28px)}to{transform:none}}
+.q-dom{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border-radius:18px;background:var(--card-2)}
+.q-dom > .ms{font-size:24px;color:var(--card-text-2)}
+.q-dom > div{flex:1;min-width:0}
+.q-dom > div span{display:block;font-size:13.5px;line-height:18px;color:var(--card-text)}
+.q-dom small{display:block;font-size:12.5px;line-height:17px;color:var(--card-text-2)}
+.q-dom small.up-t{color:var(--good)}.q-dom small.down-t{color:var(--bad)}
+.q-dom > b{font-size:22px;line-height:26px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;color:var(--card-text)}
