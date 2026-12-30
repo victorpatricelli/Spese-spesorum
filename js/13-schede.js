@@ -538,10 +538,45 @@ function renderMese(box, m, a){
 
 /* ══════════ DIVIDENDI ══════════ */
 function apriSchedaDividendi(){
-  apriScheda({
+  const def = {
     testa: () => ({ icona:"payments", colore:"var(--good)", nome:"Dividendi", sub:"Netti, già tassati · scheda «Dividendi»" }),
     corpo: renderDividendi
+  };
+  apriScheda(def);
+  // le operazioni dei titoli (quote giorno per giorno) servono al confronto per quota
+  const prima = JSON.stringify(tit && tit.titoli);
+  caricaTitoli().then(() => { if(schPila[schPila.length-1] === def && JSON.stringify(tit && tit.titoli) !== prima) disegnaScheda(true); }, () => {});
+}
+
+/* ── confronto con i 12 mesi prima ──
+   Il totale scende anche solo perché hai venduto chi pagava. Qui la differenza
+   si divide in tre: titoli venduti, quote comprate, dividendo per quota.
+   «Per quota» confronta ogni incasso con quello dello stesso periodo di un anno
+   prima, alle quote di adesso, solo per i titoli che hai ancora. Le quote sono
+   quelle di 10 giorni prima dell'incasso (circa la data di stacco). */
+function confrontoDiv(D, K){
+  const ora = D.filter(x => x.k > K - 12 && x.k <= K), prec = D.filter(x => x.k > K - 24 && x.k <= K - 12);
+  const som = l => l.reduce((t, x) => t + x.n, 0), T0 = som(ora), T1 = som(prec);
+  if(!(T1 > 0) || !(port && port.posizioni)) return null;
+  const haOra = n => port.posizioni.lista.some(p => p.nome === n && p.quote > 0);
+  const venduti = som(ora.filter(x => !haOra(x.nome))) - som(prec.filter(x => !haOra(x.nome)));
+  const quote = x => {
+    const t = tit && (tit.titoli || []).find(y => y.nome === x.nome), O = t && operazioniVere(t); if(!O) return 0;
+    const lim = giornoMs(x.d) - 10 * 864e5;
+    return O.reduce((q, o) => giornoMs(o.d) <= lim ? q + o.q : q, 0);
+  };
+  const per = {}; let a = 0, b = 0;
+  ora.filter(x => haOra(x.nome)).forEach(x => {
+    const q = quote(x); if(!(q > 0)) return;
+    const y = prec.filter(z => z.nome === x.nome && Math.abs(giornoMs(x.d) - giornoMs(z.d) - 365 * 864e5) <= 25 * 864e5)[0];
+    const qy = y ? quote(y) : 0; if(!(qy > 0)) return;
+    const p = per[x.nome] || (per[x.nome] = { a:0, b:0, n:0 }), v = y.n / qy * q;
+    p.a += x.n; p.b += v; p.n++; a += x.n; b += v;
   });
+  const quota = b > 0 ? { p:a / b - 1, eur:a - b, titoli:Object.keys(per) } : null;
+  Object.keys(per).forEach(n => { per[n].p = per[n].a / per[n].b - 1; });
+  return { tot:T0 / T1 - 1, eur:T0 - T1, prima:T1, venduti:venduti, quota:quota, per:per,
+    comprate:T0 - T1 - venduti - (quota ? quota.eur : 0) };
 }
 function renderDividendi(box){
   const D = (sch.dividendi || []).map(x => ({ d:x[0], nome:x[1], n:x[2], k:kMese(+x[0].slice(0,4), +x[0].slice(5,7)) }));
@@ -550,6 +585,7 @@ function renderDividendi(box){
   const ult12 = D.filter(x => x.k > K - 12), tot12 = ult12.reduce((t, x) => t + x.n, 0);
   const totale = D.reduce((t, x) => t + x.n, 0);
   const prec12 = D.filter(x => x.k > K - 24 && x.k <= K - 12).reduce((t, x) => t + x.n, 0);
+  const C = confrontoDiv(D, K);
   const valore = port && port.posizioni ? port.posizioni.totali.valore : 0;
   const hero = `<div class="inch tit-hero">
     <div class="inch-sopra"><span>Ultimi 12 mesi</span><span>${ult12.length} incassi</span></div>
@@ -557,6 +593,16 @@ function renderDividendi(box){
     <div class="pf-chips">${prec12 ? pillDelta(pctSu(tot12, prec12), "vs 12 mesi prima", true) : ""}
       <span class="pill neu"><span class="ms">calendar_month</span>${eur(tot12 / 12)} al mese</span></div>
     ${kvHtml([["Da sempre", eur0(totale)], ["Rendita sul portafoglio", valore ? (tot12 / valore * 100).toFixed(2).replace(".", ",") + "%" : "—"]])}</div>`;
+
+  const verso = v => v > 0.5 ? "up-t" : v < -0.5 ? "down-t" : "";
+  const rigaC = (nome, sotto, v) => `<div class="tit-r"><span class="nm"><b class="sc-voce">${nome}</b><small style="display:block;color:var(--ink-3);font-size:12px">${sotto}</small></span><span class="vl ${verso(v)}">${segno(v)}</span></div>`;
+  const confH = !C ? "" : `<section class="sez"><div class="sez-t"><b>Rispetto a un anno fa</b><span>12 mesi su 12 mesi</span></div><div class="carta">
+      ${C.quota ? `<div class="tit-r"><span class="nm"><b class="sc-voce">Dividendo per quota</b><small style="display:block;color:var(--ink-3);font-size:12px">a parità di quote, solo titoli che hai ancora</small></span><b class="${verso(C.quota.p * 100)}" style="font-size:22px">${pcs(C.quota.p)}</b></div>` : ""}
+      <div class="tit-r"><span class="nm"><b class="sc-voce">Totale incassato</b><small style="display:block;color:var(--ink-3);font-size:12px">${eur0(C.prima)} → ${eur0(tot12)}</small></span><b class="${verso(C.eur)}" style="font-size:22px">${pcs(C.tot)}</b></div>
+      <div class="cnota" style="margin:14px 0 2px">Da dove viene la differenza di <b>${segno(C.eur)}</b></div>
+      ${rigaC("Titoli venduti", "pagavano e non li hai più", C.venduti)}
+      ${rigaC("Quote comprate", C.quota ? "più quote e titoli nuovi" : "e variazioni dei dividendi", C.comprate)}
+      ${C.quota ? rigaC("Dividendi per quota", "aumenti, tagli e cambio col dollaro", C.quota.eur) : ""}</div></section>`;
 
   // un colore per titolo: i più generosi degli ultimi 12 mesi prendono i colori, gli altri il grigio
   const ordine = {};
@@ -610,7 +656,7 @@ function renderDividendi(box){
     ${lpv.map(p => { const pos = posDi(p.nome);
       return `<div class="crow${pos ? " apri" : ""}" ${pos ? `data-sc="tit|${esc(p.nome)}" role="button" tabindex="0"` : ""}>
         ${avatar(pos || { nome:p.nome, ticker:"", tipo:/etf|msci|world|europe|emerging|s&p/i.test(p.nome) ? "ETF" : "" }).replace('class="pf-av', 'class="pf-av sm')}
-        <div class="nm"><b>${esc(p.nome)}</b><small>${pos ? p.n + " incass" + (p.n === 1 ? "o" : "i") + " · ultimo " + dataCorta(p.ult.d) : "venduto · ultimo " + dataLunga(p.ult.d)}</small>
+        <div class="nm"><b>${esc(p.nome)}</b><small>${pos ? (C && C.per[p.nome] ? "per quota " + pcs(C.per[p.nome].p) : p.n + " incass" + (p.n === 1 ? "o" : "i")) + " · ultimo " + dataCorta(p.ult.d) : "venduto · ultimo " + dataLunga(p.ult.d)}</small>
           <div class="trk"><i style="width:${(p.t12/maxT*100).toFixed(1)}%;background:${colDiv(p.nome)}"></i></div></div>
         <div class="vl"><b>${eur(p.t12)}</b><small>${eur0(p.tot)} in tutto</small></div></div>`; }).join("")}
     ${vecchi.length ? `<div class="crow"><span class="pf-av sm mono" style="background:var(--ink-3)">+${vecchi.length}</span>
@@ -631,7 +677,7 @@ function renderDividendi(box){
       <div class="tit-dvl">${D.slice(0, schDivTutti ? D.length : 8).map(x => `<div><span class="ms">payments</span><span class="d">${dataLunga(x.d)} · ${esc(x.nome)}</span><b>+${eur(x.n)}</b></div>`).join("")}</div>
       ${D.length > 8 ? `<button class="btn testo rip tit-piu" id="scDivPiu">${schDivTutti ? "Mostra meno" : "Mostra tutti"}</button>` : ""}</div></section>`;
 
-  box.innerHTML = hero + graf + attH + perH + lista;
+  box.innerHTML = hero + confH + graf + attH + perH + lista;
   if($("scDivPiu")) $("scDivPiu").onclick = () => { schDivTutti = !schDivTutti; disegnaScheda(true); };
   box.querySelectorAll("[data-dm]").forEach(el => {
     const vai = () => { const k = Number(el.dataset.dm); if(k === schDivMese) return; vibra("tap"); schDivMese = k; disegnaScheda(true); };
