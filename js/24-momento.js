@@ -137,3 +137,6 @@ function apriMomento(){
     }});
 }
 $("wealthbody").addEventListener("click", e => { if(e.target.closest("#momPiu")) apriMomento(); });
+
+// la carta di Oggi mostra «Da investire a fine mese» solo quando tutti i conti sono caricati
+sicuro(renderQuota);

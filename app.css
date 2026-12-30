@@ -2008,6 +2008,7 @@ body.rw-aperto{overflow:hidden}
 .q-dom small{display:block;font-size:12.5px;line-height:17px;color:var(--card-text-2)}
 .q-dom small.up-t{color:var(--good)}.q-dom small.down-t{color:var(--bad)}
 .q-dom > b{font-size:22px;line-height:26px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;color:var(--card-text)}
+.q-dom.q-av{margin-top:8px}
 
 /* ══════════ Investire questo mese (Wealth) ══════════ */
 .mom-t{display:flex;align-items:center;gap:12px}

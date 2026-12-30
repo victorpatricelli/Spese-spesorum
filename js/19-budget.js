@@ -58,7 +58,83 @@ function cartaQuota(C, meseRiga){
     <div class="q-top q-oggi"><div class="q-v">${cifraGrande(Math.max(0, C.resta))}</div><div class="q-r">${pill}</div></div>
     ${barraOnda(C.quota > 0 ? C.resta / C.quota : 0, pct > 1 || C.quota <= 0 ? "bad" : pct >= .8 ? "warn" : "good")}
     <div class="inch-righe"><span>Spesi oggi <b>${eur(C.oggi)}</b></span><span>su ${eur(C.quota)}</span></div>
-    <div class="q-dom"><span class="ms" aria-hidden="true">wb_twilight</span><div><span>Domani, se ti fermi qui</span>${delta}</div><b>${eur(D.v)}</b></div>${meseRiga}`;
+    <div class="q-dom"><span class="ms" aria-hidden="true">wb_twilight</span><div><span>Domani, se ti fermi qui</span>${delta}</div><b>${eur(D.v)}</b></div>${rigaAvanzo(C)}${meseRiga}`;
+}
+
+/* ── «Da investire a fine mese» ──
+   Quello che entra di sicuro ogni mese, meno la rata del PAC, gli imprevisti e
+   le spese del mese. Le spese future si contano alla quota di oggi: così ogni
+   euro non speso oggi si vede subito nella cifra finale.
+   · entra: mediana degli ultimi 12 mesi della scheda «Income», senza vendite,
+     dividendi e interessi (la mediana non si fa spostare dal mese doppio);
+   · rata: la stessa di Wealth. Entra e imprevisti si possono cambiare a mano. */
+const CHIAVE_AV = "spese:avanzo", IMPREVISTI = 100;
+let avPref = (() => { try{ return JSON.parse(localStorage.getItem(CHIAVE_AV)) || {}; }catch(e){ return {}; } })();
+const salvaAv = () => { try{ localStorage.setItem(CHIAVE_AV, JSON.stringify(avPref)); }catch(e){} };
+function entraAuto(){
+  if(!sch || !sch.entrate) return null;
+  const K = oggiK(), L = [];
+  for(let k = K - 12; k < K; k++){
+    const x = sch.entrate[chiaveIncome(k)]; if(!x || !x.voci) continue;
+    const t = Object.keys(x.voci).filter(v => !/divid|interess|sell|vendit|cedol/i.test(v)).reduce((s, v) => s + (Number(x.voci[v]) || 0), 0);
+    if(t > 0) L.push(t);
+  }
+  if(L.length < 3) return null;
+  L.sort((x, y) => x - y);
+  const h = L.length >> 1;
+  return L.length % 2 ? L[h] : (L[h-1] + L[h]) / 2;
+}
+function avanzo(C){
+  const entra = avPref.entra != null ? avPref.entra : entraAuto();
+  const rata = piano.rata != null ? piano.rata : rataPac();
+  const imprevisti = avPref.imprevisti != null ? avPref.imprevisti : IMPREVISTI;
+  // la riserva di liquidità viene prima: finché è sotto, i soldi vanno lì
+  try{ const B = buste(); if(B.liq != null){ const s = B.liq - B.messi < B.fisso - 1; if(avPref.sotto !== s){ avPref.sotto = s; salvaAv(); } } }catch(e){}
+  const o = { entra, rata, imprevisti, futuri:C.quota * (C.giorni - 1), sotto:!!avPref.sotto, ok:entra != null && rata != null };
+  o.fine = C.tot + C.arr.tot + o.futuri;
+  if(o.ok) o.tot = entra - rata - imprevisti - o.fine;
+  return o;
+}
+function rigaAvanzo(C){
+  if(typeof rataPac !== "function" || typeof buste !== "function") return "";      // prima apertura: arriva fra un attimo
+  const A = avanzo(C), r = C.resta, dove = A.sotto ? "Per la liquidità, a fine mese" : "Da investire a fine mese";
+  const nota = r >= .005 ? `<small class="up-t">+${eur(r)} se oggi non spendi più</small>`
+    : r <= -.005 ? `<small class="down-t">−${eur(-r)} per la spesa di oggi</small>` : `<small>quota di oggi già usata</small>`;
+  if(!A.ok) return r >= .005 ? `<div class="q-dom q-av"><span class="ms" aria-hidden="true">savings</span><div><span>Se oggi non spendi più</span><small>in più a fine mese, da investire</small></div><b>${eur(r)}</b></div>` : "";
+  return `<div class="q-dom q-av"><span class="ms" aria-hidden="true">savings</span><div><span>${dove}</span>${A.tot > 0 ? nota : `<small>rata e spese usano già tutto</small>`}</div><b>${eur0(Math.max(0, A.tot))}</b></div>`;
+}
+function sezioneAvanzo(C){
+  const A = avanzo(C), riga = (n, v, c) => `<div${c ? ` class="${c}"` : ``}><span>${n}</span><b>${v}</b></div>`;
+  const mod = `<button type="button" class="btn testo rip sc-largo" id="avMod" style="margin-top:8px"><span class="ms">tune</span>${A.entra == null ? "Scrivi quanto entra ogni mese" : "Cambia entrate e imprevisti"}</button>`;
+  if(!A.ok) return `<section class="sez"><div class="sez-t"><b>Da investire a fine mese</b></div><div class="carta"><div class="cnota" style="margin-top:0">${A.entra == null ? "Per il conto serve quanto entra ogni mese." : "Per il conto serve la rata del PAC: apri una volta il Portafoglio."}</div>${mod}</div></section>`;
+  const f = C.giorni - 1, zero = [1, 3, 5].filter(n => n <= f);
+  return `<section class="sez"><div class="sez-t"><b>${A.sotto ? "Per la liquidità, a fine mese" : "Da investire a fine mese"}</b><span>se resti nella quota</span></div><div class="carta">
+      <div class="tit-scal" style="margin-top:0">
+        ${riga("Entra ogni mese", eur0(A.entra))}
+        ${riga("Rata del PAC", "−" + eur0(A.rata))}
+        ${riga("Imprevisti", "−" + eur0(A.imprevisti))}
+        ${riga("Già spesi", "−" + eur0(C.tot))}
+        ${C.arr.tot ? riga("Abbonamenti in arrivo", "−" + eur0(C.arr.tot)) : ""}
+        ${f ? riga(`${f} giorn${f === 1 ? "o" : "i"} a ${eur(C.quota)}`, "−" + eur0(A.futuri)) : ""}
+        ${riga(A.tot >= 0 ? "Avanzano" : "Mancano", eur0(Math.abs(A.tot)), "tot")}</div>
+      ${zero.length && C.quota > 0 ? `<div class="pf-stats">${zero.map(n => tileStat(n === 1 ? "1 giorno a zero" : n + " giorni a zero", "+" + eur0(n * C.quota), "", "up-t")).join("")}</div>` : ``}
+      <div class="cnota">${A.sotto ? "La liquidità è sotto la riserva: prima riempi quella, poi investi. " : ""}Un giorno senza spese conta solo se non recuperi quei soldi nei giorni dopo.</div>${mod}</div></section>`;
+}
+function apriSchedaAvanzo(){
+  apriScheda({ testa: () => ({ icona:"savings", colore:"var(--pri)", nome:"Quanto avanza", sub:"Entrate e imprevisti" }), corpo: box => {
+    const a = entraAuto(), v = x => x == null ? "" : String(Math.round(x)).replace(".", ",");
+    box.innerHTML = `<div class="carta pn-form">
+        <label class="pn-c"><span class="pn-et">Entra ogni mese</span><span class="pn-in"><input type="text" id="avEntra" inputmode="decimal" autocomplete="off" value="${v(avPref.entra)}" placeholder="${a == null ? "0" : v(a)}"><i>€</i></span>
+          <small>${a == null ? "solo le entrate sicure, senza vendite e dividendi" : `vuoto = automatico: ${eur0(a)}, il mese tipico dell'ultimo anno senza vendite e dividendi`}</small></label>
+        <label class="pn-c"><span class="pn-et">Imprevisti al mese</span><span class="pn-in"><input type="text" id="avImp" inputmode="decimal" autocomplete="off" value="${v(avPref.imprevisti)}" placeholder="${IMPREVISTI}"><i>€</i></span>
+          <small>università, visite, viaggi: restano fuori da quello che investi</small></label></div>
+      <button type="button" class="cta rip sc-largo" id="avSalva" style="margin-top:14px"><span class="ms">check</span><span>Salva</span></button>`;
+    $("avSalva").onclick = () => {
+      [["avEntra", "entra"], ["avImp", "imprevisti"]].forEach(([id, k]) => { const n = parseFloat($(id).value.replace(/\./g, "").replace(",", ".")); if(isFinite(n) && n >= 0) avPref[k] = n; else delete avPref[k]; });
+      salvaAv(); vibra("tap"); sicuro(renderQuota);
+      chiudiScheda();
+    };
+  } });
 }
 
 /* ── riquadro «Budget» ── */
@@ -108,8 +184,9 @@ function renderSchedaBudget(box){
       ${S.reverse().map((x, i) => `<div class="tit-anno"><div class="h"><b>${nomeMeseK(x.k).replace(/^./, c => c.toUpperCase())}</b><small>${x.u ? "+ " + eur0(x.u) + " una tantum" : ""}</small><span class="${x.n > C.tetto ? "down-t" : ""}">${eur0(x.n)}</span></div>
         <div class="tit-trk bg-trk"><i style="width:${(x.n/max*100).toFixed(1)}%;background:${x.n > C.tetto ? "var(--bad)" : "var(--pri)"};animation-delay:${i*50}ms"></i><u style="left:${(C.tetto/max*100).toFixed(1)}%"></u></div></div>`).join("")}
       <div class="cnota">La tacca è il budget di oggi, ${eur0(C.tetto)}.</div></div></section>` : "";
-  box.innerHTML = hero + conto + catH + unaH + storia + `<button type="button" class="btn tenue rip sc-largo" id="bgMod" style="margin-top:16px"><span class="ms">edit</span>Modifica i budget</button>`;
+  box.innerHTML = hero + sezioneAvanzo(C) + conto + catH + unaH + storia + `<button type="button" class="btn tenue rip sc-largo" id="bgMod" style="margin-top:16px"><span class="ms">edit</span>Modifica i budget</button>`;
   agganciaMod();
+  $("avMod").onclick = apriSchedaAvanzo;
 }
 function agganciaMod(){
   $("bgMod").onclick = () => chiudiScheda(() => { $("nav").querySelector('[data-v="sum"]').click(); if($("bpanel").hidden) $("bopen").click(); $("bsec").scrollIntoView({behavior:"smooth", block:"start"}); });
