@@ -45,6 +45,35 @@ const qtBarra = S => `<div class="tit-bar qt-bar">${Object.keys(QT_TIPI).filter(
   <div class="qt-leg">${Object.keys(QT_TIPI).filter(t => S[t].q > 0).map(t => `<span><i style="background:${QT_TIPI[t][1]}"></i>${QT_TIPI[t][0]} <b>+${qtN(S[t].q)}</b></span>`).join("")}</div>`;
 const qtTraccia = t => `<div class="tit-trk qt-trk"><i style="width:${Math.max(2, t.pct * 100).toFixed(1)}%;background:var(--pri)"></i></div>`;
 
+/* ── quanto dividendo aggiunge un acquisto ──
+   Netto al mese, in media: i pagamenti di un anno divisi per 12, per le quote comprate.
+   · titoli che ti hanno già pagato: gli ultimi pagamenti veri della scheda
+     «Dividendi», divisi per le quote che avevi (così sono già netti);
+   · se manca lo storico, o è fermo da oltre 200 giorni: DIV_NOTI, netto per quota
+     all'anno (dic 2026; VHYL 2,13 € lordi, Nvidia 1 $ con la ritenuta USA);
+   · chi non paga o reinveste (ETF ad accumulo): 0. Se non si sa: null. */
+const DIV_NOTI = [[/vhyl/i, 2.13 * .74], [/nvidia|nvda/i, .585]];
+const DIV_ZERO = /adobe|adbe|alnylam|alny|spacex|spcx|swrd|iwda|swda|cspx|sxr8|xmme|eimi|vwce|world|s&p|emerging/i;
+function divQuota(nome, ticker){
+  const T = tit ? (tit.titoli || []).concat(tit.chiusi || []) : [], ops = T.filter(t => t.nome === nome).flatMap(t => t.ops || []);
+  const D = ((sch && sch.dividendi) || []).filter(x => x[1] === nome && x[2] > 0).map(x => {
+    const lim = giornoMs(x[0]) - 10 * 864e5, q = ops.reduce((s, o) => giornoMs(o.d) <= lim ? s + o.q : s, 0);
+    return { t:giornoMs(x[0]), v:q > 1e-6 ? x[2] / q : null };
+  }).filter(x => x.v != null).sort((x, y) => y.t - x.t);
+  const chi = nome + " " + (ticker || ""), noto = DIV_NOTI.find(x => x[0].test(chi)), fermo = !D.length || oggiMs() - D[0].t > 200 * 864e5;
+  if(noto && (fermo || D.length < 4)) return noto[1];
+  if(D.length >= 2 && oggiMs() - D[0].t < 800 * 864e5){
+    const gap = D.slice(1).map((x, i) => (D[i].t - x.t) / 864e5).sort((x, y) => x - y)[(D.length - 1) >> 1];
+    const f = gap < 45 ? 12 : gap < 135 ? 4 : gap < 270 ? 2 : 1, L = D.slice(0, f);      // pagamenti all'anno
+    return L.reduce((s, x) => s + x.v, 0) / L.length * f;
+  }
+  return DIV_ZERO.test(chi) ? 0 : null;
+}
+const divMese = (nome, ticker, q) => { let v = null; try{ v = divQuota(nome, ticker); }catch(e){} return v == null ? null : v * q / 12; };
+const qtDiv = L => L.reduce((t, a) => t + (divMese(a.n, a.tk, a.q) || 0), 0);
+const divTxt = v => v >= .005 ? "+" + eur(v) + "/mese" : "";
+const divChip = (v, dopo) => v >= .005 ? `<span class="div-m"><span class="ms" aria-hidden="true">payments</span>${divTxt(v)}${dopo || ""}</span>` : "";
+
 /* ── carta in Oggi ── */
 function renderQuote(){
   const box = $("quoteBox"); if(!box) return;
@@ -55,7 +84,7 @@ function renderQuote(){
   let testa;
   if(M.length){
     const S = qtSomma(M);
-    testa = `<div class="qt-t"><b>+${qtN(S.q)}</b><div><span>${qtParola(S.q)} comprate a ${nomeK(K)}</span><small>${eur0(S.e)} investiti</small></div><span class="ms" aria-hidden="true">chevron_right</span></div>
+    testa = `<div class="qt-t"><b>+${qtN(S.q)}</b><div><span>${qtParola(S.q)} comprate a ${nomeK(K)}</span><small>${eur0(S.e)} investiti</small>${divChip(qtDiv(M), " di dividendi")}</div><span class="ms" aria-hidden="true">chevron_right</span></div>
       ${qtBarra(S)}
       <div class="qt-chip">${Object.keys(per).map(n => `<span>${esc(acqNome(n))} <b>+${qtN(per[n])}</b></span>`).join("")}</div>`;
   } else {
@@ -91,7 +120,7 @@ function renderSchedaQuote(box){
   const max = Math.max(1, ...mesi.map(x => x.S.e)), attivi = mesi.filter(x => x.S.q > 0).length;
   const hero = `<div class="inch tit-hero"><div class="inch-sopra"><span>Comprate in 12 mesi</span><span>${attivi} mes${attivi === 1 ? "e" : "i"} su 12</span></div>
     <div class="inch-big">+${qtN(S.q)}<small>${qtParola(S.q)}</small></div>
-    ${kvHtml([["Investiti", eur0(S.e)], ["Col PAC", S.e ? Math.round(S.pac.e / S.e * 100) + "%" : "—"]])}</div>
+    ${kvHtml([["Investiti", eur0(S.e)], ["Dividendi aggiunti", divTxt(qtDiv(A12)) || "—"]])}</div>
     <div class="qt-az"><button type="button" class="cta rip" data-sc="rata"><span class="ms">autorenew</span><span>Rata del PAC</span></button>
       <button type="button" class="btn tenue rip" id="qtAltro"><span class="ms">shopping_bag</span>Azione o ETF</button></div>`;
   const grafico = `<section class="sez"><div class="sez-t"><b>Mese per mese</b><span>euro investiti</span></div><div class="carta">
@@ -105,8 +134,9 @@ function renderSchedaQuote(box){
         <div class="vl"><b>${qtN(t.quote)}</b><small>−${qtN(t.manca)} a ${qtN(t.b)}</small></div></div>`).join("")}</div></section>` : ``;
   const L = qtTutti ? A : A.slice(0, 8);
   const ultimi = `<section class="sez"><div class="sez-t"><b>Acquisti</b><span>${A.length} in tutto</span></div><div class="carta">
-      ${L.map(a => `<div class="tit-r"><i class="pf-dot" style="background:${QT_TIPI[a.t][1]}"></i><span class="nm"><b class="sc-voce">${esc(acqNome(a.n))}</b><small class="qt-d">${dataLunga(a.d)} · ${a.t === "az" ? "azione" : a.t === "etf" ? "ETF" : "PAC"}</small></span><span class="vl">+${qtN(a.q)}</span><span class="pc">${eur0(a.e)}</span></div>`).join("")}
-      ${A.length > 8 && !qtTutti ? `<button type="button" class="btn testo rip sc-largo" id="qtPiu">Mostra tutti</button>` : ``}</div></section>`;
+      ${L.map(a => `<div class="tit-r"><i class="pf-dot" style="background:${QT_TIPI[a.t][1]}"></i><span class="nm"><b class="sc-voce">${esc(acqNome(a.n))}</b><small class="qt-d">${dataLunga(a.d)} · ${a.t === "az" ? "azione" : a.t === "etf" ? "ETF" : "PAC"}</small>${divChip(divMese(a.n, a.tk, a.q))}</span><span class="vl">+${qtN(a.q)}</span><span class="pc">${eur0(a.e)}</span></div>`).join("")}
+      ${A.length > 8 && !qtTutti ? `<button type="button" class="btn testo rip sc-largo" id="qtPiu">Mostra tutti</button>` : ``}
+      <div class="cnota">${"«/mese» è il dividendo netto che quelle quote portano in media, ai pagamenti dell'ultimo anno. Arriva di solito ogni tre mesi."}</div></div></section>`;
   box.innerHTML = hero + grafico + titoli + ultimi;
   $("qtAltro").onclick = () => chiudiScheda(vaiACompra);
   if($("qtPiu")) $("qtPiu").onclick = () => { qtTutti = true; disegnaScheda(true); };

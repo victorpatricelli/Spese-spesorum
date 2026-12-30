@@ -10,7 +10,7 @@ const evAcceso = t => !(vistaPort.evNo || []).includes(t);
 function eventiGrafico(){
   const D = sch && sch.dividendi ? sch.dividendi.map(x => ({ d:x[0], n:x[1], e:x[2] }))
     : ((tit && tit.titoli) || []).flatMap(t => (t.div || []).map(x => ({ d:x.d, n:t.nome, e:x.n })));
-  return acquistiTutti().map(a => ({ tipo:"acq", d:a.d, n:a.n, q:a.q, e:a.e, t:a.t }))
+  return acquistiTutti().map(a => ({ tipo:"acq", d:a.d, n:a.n, q:a.q, e:a.e, t:a.t, tk:a.tk }))
     .concat(D.filter(x => x.e > 0).map(x => Object.assign({ tipo:"div" }, x)))
     .sort((x, y) => x.d.localeCompare(y.d));
 }
@@ -73,7 +73,7 @@ function apriEv(chart, g){
   const box = document.createElement("div");
   box.id = "evPop"; box.className = "ev-pop"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", EV_TIPI[g.tipo][0]);
   box.innerHTML = `<div class="ev-t"><i style="background:${EV_TIPI[g.tipo][1]}"></i><b>${acq ? "+" + qtN(L.reduce((t, e) => t + e.q, 0)) + " quote" : "+" + eur(tot)}</b><span>${acq ? eur0(tot) : L.length === 1 ? "dividendo" : L.length + " dividendi"}</span></div>
-    <small class="ev-d">${piuGiorni ? dataCorta(d0) + " – " + dataLunga(d1) : dataLunga(d1)}</small>
+    <small class="ev-d">${piuGiorni ? dataCorta(d0) + " – " + dataLunga(d1) : dataLunga(d1)}</small>${acq ? divChip(qtDiv(L), " di dividendi") : ""}
     <div class="ev-l">${R.map(e => { const t = miei.find(x => x.nome === e.n);
       return `<${t ? `button type="button" data-ev="${esc(e.n)}"` : "div"} class="ev-r"><span><b>${esc(acqNome(e.n))}</b>${acq || piuGiorni ? `<small>${[piuGiorni ? dataCorta(e.d) : "", acq ? (e.t === "pac" ? "PAC" : e.t === "etf" ? "ETF" : "azione") : ""].filter(Boolean).join(" · ")}</small>` : ""}</span>
         <span class="v">${acq ? "+" + qtN(e.q) + `<small>${eur0(e.e)}</small>` : "+" + eur(e.e)}</span></${t ? "button" : "div"}>`; }).join("")}</div>`;

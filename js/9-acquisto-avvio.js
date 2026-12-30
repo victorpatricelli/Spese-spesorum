@@ -193,6 +193,13 @@ function acqConti(){
     !(c >= 0) ? "Commissioni non valide." : righe.some(r => r.usd) && !(fx > 0) ? "Inserisci il cambio EUR/USD." : !$("acqD").value ? "Scegli la data." : "";
   return { righe:righe, fx:fx, c:c, tot:netto + c, err:err };
 }
+/* dividendi netti che si aggiungono, al mese */
+function acqDividendi(R){
+  if(typeof divMese !== "function") return "";
+  const V = R.map(r => divMese(r.t.nome, r.t.ticker, r.x.q)), v = V.reduce((t, x) => t + (x || 0), 0);
+  return v >= .005 ? `<div class="acq-div">${divChip(v)}<small>di dividendi netti, in media</small></div>`
+    : V.some(x => x == null) ? "" : `<div class="acq-div"><small>Nessun dividendo in più: ${R.length === 1 ? "questo titolo li reinveste o non li paga" : "questi titoli li reinvestono o non li pagano"}</small></div>`;
+}
 function acqRataDelMese(){
   const m = $("acqD").value.slice(0,7);
   return acqModo === "pac" && m ? acqRate().find(r => r.d.slice(0,7) === m) : null;
@@ -213,7 +220,7 @@ function acqAnteprima(){
   if(S.err){ $("acqPrev").innerHTML = `<div class="acq-vuota"><span class="ms">info</span>${esc(S.err)}</div>`; return; }
   const fr = `<span class="ms">arrow_forward</span>`;
   $("acqPrev").innerHTML = `<div class="inch-sopra"><span>Spendi${S.c ? ", commissioni incluse" : ""}</span><span>${conto ? "da " + esc(conto) : ""}</span></div>
-    <div class="inch-big" style="font-size:38px;line-height:44px;margin:4px 0 8px">${eur(S.tot)}</div>` +
+    <div class="inch-big" style="font-size:38px;line-height:44px;margin:4px 0 8px">${eur(S.tot)}</div>${acqDividendi(S.righe)}` +
     S.righe.map(r => { const q = r.t.quote + r.x.q, pz = ((r.t.pz || 0) * r.t.quote + r.p * r.x.q + r.c * (r.usd ? S.fx : 1)) / q;
       return `<div class="acq-row"><span>${esc(acqNome(r.t.nome))}</span><b>${acqQ(r.t.quote)}${fr}${acqQ(q)} quote<small>carico ${acqFmt(r.t.pz || 0, 2)}${fr}${acqFmt(pz, 2)} ${acqSym(r.t.valuta)}</small></b></div>`; }).join("");
 }
@@ -336,7 +343,8 @@ $("acqGo").onclick = async () => {
   if(errore) $("acqErr").innerHTML = `<div class="err"><span>${esc((fatte.length ? fatte.map(x => acqNome(x.n)).join(", ") + " già nel foglio. " : "") + errore)}</span></div>`;
   else {
     vibra("ok");
-    toast(modo === "pac" ? "Rata registrata: +" + acqQ(fatte.reduce((t, x) => t + x.q, 0)) + " quote" + (fatte.length === S.righe.length ? " · " + eur(S.tot) : "") : fatte.map(x => "+" + acqQ(x.q) + " " + acqNome(x.n)).join(", ") + (fatte.length === 1 && S.righe.length === 1 ? " · ora ne hai " + acqQ(S.righe[0].t.quote + fatte[0].q) : "") + " · " + eur(S.tot));
+    const dv = typeof divMese === "function" ? fatte.reduce((t, x) => t + (divMese(x.n, (acqTitolo(x.n) || {}).ticker, x.q) || 0), 0) : 0;
+    toast((modo === "pac" ? "Rata registrata: +" + acqQ(fatte.reduce((t, x) => t + x.q, 0)) + " quote" + (fatte.length === S.righe.length ? " · " + eur(S.tot) : "") : fatte.map(x => "+" + acqQ(x.q) + " " + acqNome(x.n)).join(", ") + (fatte.length === 1 && S.righe.length === 1 ? " · ora ne hai " + acqQ(S.righe[0].t.quote + fatte[0].q) : "") + " · " + eur(S.tot)) + (dv >= .005 ? " · " + divTxt(dv) + " di dividendi" : ""));
     if(modo === "pac"){
       try{ localStorage.setItem(CHIAVE_PAC, JSON.stringify({ d:data, voci:fatte.map(x => ({ n:x.n, q:x.q })), conto:conto })); }catch(e){}
       acqPacToccato = false;
