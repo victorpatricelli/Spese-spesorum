@@ -76,7 +76,6 @@ function disegnaAndamento(){
   box.innerHTML = `<div class="pf-delta" id="storDelta"></div><div class="pf-da" id="storDa"></div>
     <div class="and-fascia" id="andTip" aria-hidden="true"></div>
     <div class="cbox" style="height:200px"><canvas id="cvStor" role="img" aria-label="${vistaPort.andam === "rend" ? "Rendimento" : "Valore investito"} nel tempo"></canvas></div>
-    <div id="evBox"></div>
     <div id="storLeg"></div><div class="ev-leg" id="storEv"></div>${segPeriodi()}<div class="pf-stats" id="storStats"></div>`;
   $("periodi").onclick = e => {
     const b = e.target.closest("[data-p]"); if(!b) return;
