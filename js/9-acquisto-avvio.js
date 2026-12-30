@@ -301,7 +301,7 @@ $("acqGo").onclick = async () => {
     const quoteOra = n => { const t = ora.titoli.find(y => y.nome === n); return t ? Number(t.quote) : 0; };
     for(let i = 0; i < S.righe.length; i++){
       const r = S.righe[i], x = r.x;
-      const segna = () => { acqFatte.push({ n:x.n, q:x.q, m:modo }); acqCar[modo] = acqCar[modo].filter(y => y !== x); scritti++; if(modo === "pac") acqPacToccato = true; acqSalvaBozza(); };
+      const segna = () => { acqFatte.push({ n:x.n, q:x.q, m:modo }); acqCar[modo] = acqCar[modo].filter(y => y !== x); scritti++; if(modo === "pac"){ acqPacToccato = true; if(typeof segnaPac === "function") segnaPac(data, x.n); } acqSalvaBozza(); };
       if(x.dubbio && uguale(quoteOra(x.n), x.dubbio.prima + x.dubbio.q)){ x.q = x.dubbio.q; segna(); continue; }   // l'altra volta era passato
       const prima = quoteOra(x.n);
       $("acqGoTxt").textContent = S.righe.length > 1 ? "Scrivo " + (i + 1) + " di " + S.righe.length + "…" : "Scrivo nel foglio…";

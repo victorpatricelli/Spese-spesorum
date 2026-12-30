@@ -644,20 +644,44 @@ const DIV_COLORI = ["#1B8A4B", "#4285F4", "#F29900", "#D93085", "#7B5CD6", "#00A
 
 
 /* ══════════ PAC ══════════
-   Una rata = acquisti dello stesso giorno in «Movimenti» che comprendono
-   un ETF World, uno Europa e uno Emergenti (le tre gambe del PAC Fineco).
-   Così gli acquisti fatti a mano (es. 20 ottobre: solo World ed EM) restano fuori. */
+   Una rata non dipende da quali ETF contiene, così il PAC si può cambiare.
+   Un giorno di «Movimenti» è una rata se:
+   · l'hai registrato da «Rata del PAC» (lo ricorda il telefono), oppure
+   · quel giorno hai comprato almeno tre ETF diversi, oppure
+   · gli stessi ETF (almeno due) nelle stesse quote tornano in un altro giorno.
+   Gli acquisti a mano (es. 20 ottobre: World ed EM una volta sola) restano fuori. */
 const PAC_GAMBE = [["World", /world|swrd|iwda|swda/i], ["Europa", /europ|imeu|meud/i], ["Emergenti", /emerging|xmme|eimi/i]];
+const PAC_ETF = /etf|world|europ|emerging|s&p|bond|iwda|swda|swrd|imeu|meud|xmme|eimi|cspx|sxr8|vhyl|vwce|sega/i;   // titoli non più in portafoglio
+const CHIAVE_PACG = "spese:pacgiorni";             // { "2027-01-22": ["World SPDR", "VHYL", …] }
+function pacGiorni(){
+  let g = {};
+  try{ g = JSON.parse(localStorage.getItem(CHIAVE_PACG)) || {}; }catch(e){}
+  try{ const u = JSON.parse(localStorage.getItem("spese:pac")); if(u && u.d && u.voci && !g[u.d]) g[u.d] = u.voci.map(v => v.n); }catch(e){}
+  return g;
+}
+function segnaPac(d, titolo){
+  const g = pacGiorni(), l = g[d] || (g[d] = []);
+  if(l.indexOf(titolo) === -1) l.push(titolo);
+  try{ localStorage.setItem(CHIAVE_PACG, JSON.stringify(g)); }catch(e){}
+}
+function pacEtf(r){
+  const p = port && port.posizioni && port.posizioni.lista.find(x => x.nome === r.titolo);
+  return p && p.tipo ? /etf|obblig/i.test(p.tipo) : PAC_ETF.test(r.titolo + " " + r.ticker);
+}
 function ratePac(){
   const M = (sch.movimenti || []).map(x => ({ d:x[0], titolo:x[1], ticker:x[2], q:x[3], p:x[4], valuta:x[5], c:x[6], e:x[7] }));
-  const giorni = {};
+  const giorni = {}, segnati = pacGiorni(), volte = {};
   M.forEach(x => (giorni[x.d] = giorni[x.d] || []).push(x));
-  return Object.keys(giorni).sort().map(d => ({ d:d, righe:giorni[d] }))
-    .filter(g => PAC_GAMBE.every(([, re]) => g.righe.some(r => re.test(r.titolo + " " + r.ticker))))
-    .map(g => {
-      const righe = g.righe.filter(r => PAC_GAMBE.some(([, re]) => re.test(r.titolo + " " + r.ticker)));
-      return { d:g.d, righe:righe, tot:righe.reduce((t, r) => t + (r.e || r.q * r.p), 0) };
-    });
+  const G = Object.keys(giorni).sort().map(d => {
+    const etf = giorni[d].filter(pacEtf), q = {};
+    etf.forEach(r => { q[r.titolo] = (q[r.titolo] || 0) + r.q; });
+    const nomi = Object.keys(q).sort(), firma = nomi.map(n => n + "×" + q[n]).join("|");
+    volte[firma] = (volte[firma] || 0) + 1;
+    return { d:d, etf:etf, n:nomi.length, firma:firma, mie:giorni[d].filter(r => (segnati[d] || []).indexOf(r.titolo) !== -1) };
+  });
+  return G.map(g => ({ d:g.d, righe: g.mie.length ? g.mie : g.n >= 3 || (g.n === 2 && volte[g.firma] > 1) ? g.etf : [] }))
+    .filter(g => g.righe.length)
+    .map(g => ({ d:g.d, righe:g.righe, tot:g.righe.reduce((t, r) => t + (r.e || r.q * r.p), 0) }));
 }
 function apriSchedaPac(){
   apriScheda({
@@ -688,8 +712,10 @@ function renderPac(box){
     <div class="pf-chips"><span class="pill ${guad >= 0 ? "good" : "bad"}"><span class="ms">savings</span>${segno(guad)} · ${pcs(versato ? guad/versato : 0)}</span></div>
     ${kvHtml([["Valore oggi", eur0(oggiV)], ["Prossima rata", "~" + pross.getDate() + " " + MESI3[pross.getMonth()] + (fra <= 31 ? " · " + (fra === 0 ? "oggi" : fra + " gg") : "")]])}</div>`;
 
-  const gamba = x => (PAC_GAMBE.find(([, re]) => re.test(x.titolo + " " + x.ticker)) || ["Altro"])[0];
-  const coloreG = { World:"#4285F4", Europa:"#1B6D35", Emergenti:"#EA4335" };
+  const gamba = x => (PAC_GAMBE.find(([, re]) => re.test(x.titolo + " " + x.ticker)) || ["", acqNome(x.titolo)]).filter(v => typeof v === "string" && v)[0];
+  const coloreG = { World:"#4285F4", Europa:"#1B6D35", Emergenti:"#EA4335" }, ordine = Object.keys(coloreG);
+  rate.slice().reverse().forEach(t => t.righe.forEach(x => { const g = gamba(x); if(coloreG[g]) return;   // gli altri ETF: un colore a testa
+    coloreG[g] = ["#F29900", "#7B5CD6", "#00A3A3", "#D93085"][(ordine.length - 3) % 4]; ordine.push(g); }));
   const rataH = `<section class="sez"><div class="sez-t"><b>La rata di adesso</b><span>${eur0(rataOggi)} ai prezzi di oggi</span></div><div class="carta">
       <div class="tit-bar">${ultima.righe.map((x, i) => `<i style="flex:${x.q * (prezzo(x) || x.p)} 1 0;background:${coloreG[gamba(x)] || "var(--ink-3)"};animation-delay:${i*80}ms"></i>`).join("")}</div>
       ${ultima.righe.map(x => { const v = x.q * (prezzo(x) || x.p);
@@ -702,11 +728,11 @@ function renderPac(box){
       ${rate.slice().reverse().map((r, i) => `<div class="tit-anno">
         <div class="h"><b>${dataCorta(r.d)}</b><small>${r.d.slice(0,4)}</small><span>${eur0(r.tot)}</span></div>
         <div class="tit-trk"><i class="up" style="width:${(r.tot/max*100).toFixed(1)}%;background:var(--pri);animation-delay:${i*60}ms"></i></div>
-        <div class="f sc-f">${r.righe.slice().sort((x, y) => PAC_GAMBE.findIndex(g => g[0] === gamba(x)) - PAC_GAMBE.findIndex(g => g[0] === gamba(y))).map(x => `<span>${esc(gamba(x))} <b>${x.q}</b> × ${x.p.toLocaleString("it-IT", { maximumFractionDigits:2 })}</span>`).join("")}</div></div>`).join("")}
+        <div class="f sc-f">${r.righe.slice().sort((x, y) => ordine.indexOf(gamba(x)) - ordine.indexOf(gamba(y))).map(x => `<span>${esc(gamba(x))} <b>${x.q}</b> × ${x.p.toLocaleString("it-IT", { maximumFractionDigits:2 })}</span>`).join("")}</div></div>`).join("")}
       ${manca ? `<div class="cnota">Per gli ETF non più in portafoglio uso il prezzo d'acquisto.</div>` : ""}</div></section>`;
 
   box.innerHTML = hero + vai + rataH + storia +
-    `<div class="cnota" style="margin-top:12px">Una rata è un giorno in «Movimenti» con un ETF World, uno Europa e uno Emergenti: gli acquisti fatti a mano a parte non contano. Le rate registrate al PC senza app non ci sono.</div>`;
+    `<div class="cnota" style="margin-top:12px">Contano le rate registrate da «Rata del PAC», qualunque ETF ci sia dentro, e i giorni di «Movimenti» con almeno tre ETF. Gli altri acquisti a mano restano fuori.</div>`;
 }
 
 
