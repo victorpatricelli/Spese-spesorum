@@ -75,7 +75,7 @@ function disegnaAndamento(){
   if(vistaPort.andam === "mesi"){ box.innerHTML = grigliaRendimenti(); return; }
   box.innerHTML = `<div class="pf-delta" id="storDelta"></div><div class="pf-da" id="storDa"></div>
     <div class="cbox" style="height:200px;margin-top:12px"><canvas id="cvStor" role="img" aria-label="${vistaPort.andam === "rend" ? "Rendimento" : "Valore investito"} nel tempo"></canvas></div>
-    <div id="storLeg"></div>${segPeriodi()}<div class="pf-stats" id="storStats"></div>`;
+    <div id="storLeg"></div><div class="ev-leg" id="storEv"></div>${segPeriodi()}<div class="pf-stats" id="storStats"></div>`;
   $("periodi").onclick = e => {
     const b = e.target.closest("[data-p]"); if(!b) return;
     periodo = b.dataset.p; disegnaAndamento();
@@ -83,6 +83,7 @@ function disegnaAndamento(){
   if(vistaPort.andam === "rend") graficoRendimento();
   else if(periodo === "Tutto" && tit && tit.storia && tit.storia.length > 2) graficoVersato();
   else graficoStorico();
+  if(typeof legendaEventi === "function") sicuro(legendaEventi);
 }
 function agganciaAndamento(){
   if($("andSeg")) $("andSeg").onclick = e => {
@@ -96,6 +97,9 @@ function agganciaAndamento(){
 
 const legenda = v => `<div class="rn-leg">${v.map(x => `<span><i style="background:${x[1]}"${x[2] ? ` class="tr"` : ``}></i>${x[0]}</span>`).join("")}</div>`;
 const asseX = { grid:{display:false}, border:{display:false}, ticks:{maxTicksLimit:5, padding:6, maxRotation:0, autoSkip:true} };
+
+/* puntini di acquisti e dividendi (26-eventi.js) */
+const conEventi = date => { let p = []; sicuro(() => { if(typeof puntiEventi === "function") p = [puntiEventi(date)]; }); return p; };
 
 /* rendimento cumulato, al netto dei versamenti, contro il MSCI World */
 function graficoRendimento(){
@@ -115,7 +119,7 @@ function graficoRendimento(){
     backgroundColor:c => sfuma(c.chart.ctx, c.chart.chartArea, tinta),
     pointRadius:c => c.dataIndex === n-1 ? 4 : 0, pointBackgroundColor:tinta, pointBorderColor:P.superficie, pointBorderWidth:2, pointHoverRadius:5 }];
   if(W) ds.push({ label:"MSCI World", data:W, borderColor:P.testo3, borderWidth:1.75, borderDash:[5,4], tension:.3, fill:false, pointRadius:0, pointHoverRadius:4 });
-  chStor = new Chart($("cvStor"), { type:"line", data:{ labels:T.map(x => mCorto(x.m)), datasets:ds },
+  chStor = new Chart($("cvStor"), { type:"line", plugins:conEventi(T.map(x => x.m)), data:{ labels:T.map(x => mCorto(x.m)), datasets:ds },
     options:{ maintainAspectRatio:false, interaction:{mode:"index", intersect:false}, layout:{padding:{top:8, right:6}},
       plugins:{ legend:{display:false}, tooltip:{ ...tip(), callbacks:{
         title:t => mLungo(T[t[0].dataIndex].m),
@@ -134,7 +138,7 @@ function graficoVersato(){
   $("storStats").innerHTML = tileStat("Versato", eur0(u.cum), "in tutto") +
     tileStat("Differenza", segno(g), "", g >= 0 ? "up-t" : "down-t") + tileStat("Rendimento", pcs(sommario(T).r), "da " + mCorto(T[0].m));
   if(!chartDefaults()) return;
-  chStor = new Chart($("cvStor"), { type:"line", data:{ labels:T.map(x => mCorto(x.m)), datasets:[
+  chStor = new Chart($("cvStor"), { type:"line", plugins:conEventi(T.map(x => x.m)), data:{ labels:T.map(x => mCorto(x.m)), datasets:[
       { label:"Valore", data:T.map(x => x.v), borderColor:tinta, borderWidth:2.5, tension:.3, fill:1, backgroundColor:tinta + "26",
         pointRadius:c => c.dataIndex === n-1 ? 4 : 0, pointBackgroundColor:tinta, pointBorderColor:P.superficie, pointBorderWidth:2, pointHoverRadius:5 },
       { label:"Versato", data:T.map(x => x.cum), borderColor:P.testo3, borderWidth:1.75, borderDash:[5,4], tension:0, pointRadius:0, pointHoverRadius:4, fill:false }]},

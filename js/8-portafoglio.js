@@ -148,7 +148,7 @@ function graficoStorico(){
   if(!chartDefaults()) return;
   const n = valori.length;
   if(chStor) chStor.destroy();
-  chStor = new Chart($("cvStor"),{type:"line",
+  chStor = new Chart($("cvStor"),{type:"line",plugins:conEventi(s.map(x=>x[0])),
     data:{labels:s.map(x=>dataCorta(x[0])),
       datasets:[{label:"Valore",data:valori,borderColor:tinta,borderWidth:2.5,
         pointRadius:c => c.dataIndex===n-1 ? 4 : 0, pointBackgroundColor:tinta,
