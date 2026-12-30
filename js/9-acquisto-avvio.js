@@ -336,7 +336,7 @@ $("acqGo").onclick = async () => {
   if(errore) $("acqErr").innerHTML = `<div class="err"><span>${esc((fatte.length ? fatte.map(x => acqNome(x.n)).join(", ") + " già nel foglio. " : "") + errore)}</span></div>`;
   else {
     vibra("ok");
-    toast(modo === "pac" ? "Rata registrata" + (fatte.length === S.righe.length ? ": " + eur(S.tot) : "") : fatte.map(x => acqQ(x.q) + " " + acqNome(x.n)).join(", ") + " · " + eur(S.tot));
+    toast(modo === "pac" ? "Rata registrata: +" + acqQ(fatte.reduce((t, x) => t + x.q, 0)) + " quote" + (fatte.length === S.righe.length ? " · " + eur(S.tot) : "") : fatte.map(x => "+" + acqQ(x.q) + " " + acqNome(x.n)).join(", ") + (fatte.length === 1 && S.righe.length === 1 ? " · ora ne hai " + acqQ(S.righe[0].t.quote + fatte[0].q) : "") + " · " + eur(S.tot));
     if(modo === "pac"){
       try{ localStorage.setItem(CHIAVE_PAC, JSON.stringify({ d:data, voci:fatte.map(x => ({ n:x.n, q:x.q })), conto:conto })); }catch(e){}
       acqPacToccato = false;
