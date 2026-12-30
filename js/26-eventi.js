@@ -1,7 +1,7 @@
 /* ══════════ ACQUISTI E DIVIDENDI SUL GRAFICO ══════════
    Puntini sulla linea dell'andamento: viola quando hai comprato, verdi quando
    hai incassato un dividendo. Quelli troppo vicini si uniscono in uno solo.
-   Toccandone uno si apre un riquadro piccolo con quote, importi e titoli.
+   Toccandone uno si apre, sotto il grafico, un riquadro piccolo con quote, importi e titoli.
    I due tipi si accendono e si spengono dalla legenda sotto il grafico. */
 const EV_TIPI = { acq:["Acquisti", "#7B5CD6"], div:["Dividendi", "#1B8A4B"] };
 const EV_VICINI = 13, EV_TOCCO = 22;           // pixel: sotto cui due puntini si uniscono, e distanza utile del dito
@@ -77,11 +77,13 @@ function apriEv(chart, g){
     <div class="ev-l">${R.map(e => { const t = miei.find(x => x.nome === e.n);
       return `<${t ? `button type="button" data-ev="${esc(e.n)}"` : "div"} class="ev-r"><span><b>${esc(acqNome(e.n))}</b>${acq || piuGiorni ? `<small>${[piuGiorni ? dataCorta(e.d) : "", acq ? (e.t === "pac" ? "PAC" : e.t === "etf" ? "ETF" : "azione") : ""].filter(Boolean).join(" · ")}</small>` : ""}</span>
         <span class="v">${acq ? "+" + qtN(e.q) + `<small>${eur0(e.e)}</small>` : "+" + eur(e.e)}</span></${t ? "button" : "div"}>`; }).join("")}</div>`;
-  const base = chart.canvas.parentNode, W = base.clientWidth, H = base.clientHeight, w = Math.min(250, W);
-  box.style.width = w + "px";
-  box.style.left = Math.max(0, Math.min(W - w, g.x - w / 2)) + "px";
-  if(g.y > H / 2) box.style.bottom = (H - g.y + 14) + "px"; else box.style.top = (g.y + 14) + "px";
-  base.style.position = "relative"; base.appendChild(box);
+  // sotto il grafico, con la punta verso il puntino: non copre né la linea né i tasti
+  const base = $("evBox"), W = base.clientWidth, w = Math.min(W, 250), x = chart.canvas.offsetLeft + g.x;
+  const sx = Math.max(0, Math.min(W - w, x - w / 2));
+  if($("andTip")) $("andTip").innerHTML = "";
+  box.style.width = w + "px"; box.style.marginLeft = sx + "px";
+  box.style.setProperty("--punta", Math.max(16, Math.min(w - 16, x - sx)) + "px");
+  base.appendChild(box);
   box.onclick = ev => { const b = ev.target.closest("[data-ev]"); if(b){ const n = b.dataset.ev; chiudiEv(chart); apriTitolo(n); } };
 }
 document.addEventListener("click", e => { if($("evPop") && !e.target.closest("#evPop") && !(chStor && e.target === chStor.canvas)) chiudiEv(); });

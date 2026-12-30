@@ -159,11 +159,11 @@ function graficoStorico(){
     options:{maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
       layout:{padding:{top:8,right:6}},
       plugins:{legend:{display:false},
-        tooltip:{...tip(),callbacks:{
+        tooltip:{...tip(),...tipSopra,callbacks:{
           title:t=>dataLunga(s[t[0].dataIndex][0]),
           label:c=>{
             const d = c.raw - primo;
-            return eur(c.raw) + "  ·  " + segno(d) + " (" + pcs(primo ? d/primo : 0) + ")";
+            return eur0(c.raw) + "  ·  " + segno(d) + " (" + pcs(primo ? d/primo : 0) + ")";
           }}}},
       scales:{x:{grid:{display:false},border:{display:false},
           ticks:{maxTicksLimit:5,padding:6,maxRotation:0,autoSkip:true}},

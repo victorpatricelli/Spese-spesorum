@@ -74,7 +74,9 @@ function disegnaAndamento(){
   if(chStor){ chStor.destroy(); chStor = null; }
   if(vistaPort.andam === "mesi"){ box.innerHTML = grigliaRendimenti(); return; }
   box.innerHTML = `<div class="pf-delta" id="storDelta"></div><div class="pf-da" id="storDa"></div>
-    <div class="cbox" style="height:200px;margin-top:12px"><canvas id="cvStor" role="img" aria-label="${vistaPort.andam === "rend" ? "Rendimento" : "Valore investito"} nel tempo"></canvas></div>
+    <div class="and-fascia" id="andTip" aria-hidden="true"></div>
+    <div class="cbox" style="height:200px"><canvas id="cvStor" role="img" aria-label="${vistaPort.andam === "rend" ? "Rendimento" : "Valore investito"} nel tempo"></canvas></div>
+    <div id="evBox"></div>
     <div id="storLeg"></div><div class="ev-leg" id="storEv"></div>${segPeriodi()}<div class="pf-stats" id="storStats"></div>`;
   $("periodi").onclick = e => {
     const b = e.target.closest("[data-p]"); if(!b) return;
@@ -99,7 +101,22 @@ const legenda = v => `<div class="rn-leg">${v.map(x => `<span><i style="backgrou
 const asseX = { grid:{display:false}, border:{display:false}, ticks:{maxTicksLimit:5, padding:6, maxRotation:0, autoSkip:true} };
 
 /* puntini di acquisti e dividendi (26-eventi.js) */
-const conEventi = date => { let p = []; sicuro(() => { if(typeof puntiEventi === "function") p = [puntiEventi(date)]; }); return p; };
+const conEventi = date => { let p = []; sicuro(() => { if(typeof puntiEventi === "function") p = [puntiEventi(date)]; }); return p.concat(guidaDito); };
+
+/* dito sul grafico: i dati stanno in una pillola nella fascia sopra, che segue il
+   dito senza coprire la linea; sul grafico resta solo una riga verticale sottile */
+const tipSopra = { enabled:false, external:({ chart, tooltip:t }) => {
+  const f = $("andTip"); if(!f) return;
+  if(!t.opacity || !t.body){ f.innerHTML = ""; return; }
+  const righe = t.body.map((b, i) => `<span>${t.body.length > 1 ? `<i style="background:${t.labelColors[i].borderColor}"></i>` : ``}${esc(b.lines.join(" "))}</span>`).join("");
+  f.innerHTML = `<div class="and-tip"><small>${esc((t.title || []).concat(t.afterBody || []).join(" · "))}</small><b>${righe}</b></div>`;
+  const p = f.firstElementChild, w = p.offsetWidth, W = f.clientWidth;
+  p.style.left = Math.max(0, Math.min(W - w, chart.canvas.offsetLeft + t.caretX - w / 2)) + "px";
+} };
+const guidaDito = { id:"guida", beforeDatasetsDraw(chart){
+  const a = chart.tooltip && chart.tooltip.opacity ? chart.tooltip.getActiveElements()[0] : null; if(!a) return;
+  const c = chart.ctx, r = chart.chartArea; c.save(); c.beginPath(); c.moveTo(a.element.x, r.top - 8); c.lineTo(a.element.x, r.bottom);
+  c.lineWidth = 1; c.strokeStyle = P.testo3; c.setLineDash([3,3]); c.stroke(); c.restore(); } };
 
 /* rendimento cumulato, al netto dei versamenti, contro il MSCI World */
 function graficoRendimento(){
@@ -121,7 +138,7 @@ function graficoRendimento(){
   if(W) ds.push({ label:"MSCI World", data:W, borderColor:P.testo3, borderWidth:1.75, borderDash:[5,4], tension:.3, fill:false, pointRadius:0, pointHoverRadius:4 });
   chStor = new Chart($("cvStor"), { type:"line", plugins:conEventi(T.map(x => x.m)), data:{ labels:T.map(x => mCorto(x.m)), datasets:ds },
     options:{ maintainAspectRatio:false, interaction:{mode:"index", intersect:false}, layout:{padding:{top:8, right:6}},
-      plugins:{ legend:{display:false}, tooltip:{ ...tip(), callbacks:{
+      plugins:{ legend:{display:false}, tooltip:{ ...tip(), ...tipSopra, callbacks:{
         title:t => mLungo(T[t[0].dataIndex].m),
         label:c => c.dataset.label + "  " + pcs(c.raw),
         afterBody:t => { const x = T[t[0].dataIndex]; return t[0].dataIndex && x.r != null ? ["nel mese " + pcs(x.r)] : []; } } } },
@@ -143,7 +160,7 @@ function graficoVersato(){
         pointRadius:c => c.dataIndex === n-1 ? 4 : 0, pointBackgroundColor:tinta, pointBorderColor:P.superficie, pointBorderWidth:2, pointHoverRadius:5 },
       { label:"Versato", data:T.map(x => x.cum), borderColor:P.testo3, borderWidth:1.75, borderDash:[5,4], tension:0, pointRadius:0, pointHoverRadius:4, fill:false }]},
     options:{ maintainAspectRatio:false, interaction:{mode:"index", intersect:false}, layout:{padding:{top:8, right:6}},
-      plugins:{ legend:{display:false}, tooltip:{ ...tip(), callbacks:{
+      plugins:{ legend:{display:false}, tooltip:{ ...tip(), ...tipSopra, callbacks:{
         title:t => mLungo(T[t[0].dataIndex].m), label:c => c.dataset.label + "  " + eur0(c.raw),
         afterBody:t => { const x = T[t[0].dataIndex]; return ["differenza " + segno(x.v - x.cum)]; } } } },
       scales:{ x:asseX, y:{ grid:grid(), border:{display:false}, grace:"8%", position:"right",
