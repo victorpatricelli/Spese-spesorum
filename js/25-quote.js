@@ -92,8 +92,8 @@ function renderQuote(){
     testa = `<div class="qt-t"><b>0</b><div><span>quote comprate a ${nomeK(K)}</span><small>a ${nomeK(u)} erano ${qtN(S.q)}</small></div><span class="ms" aria-hidden="true">chevron_right</span></div>
       ${p ? `<div class="qt-pross"><span class="ms">autorenew</span><span>Prossima rata verso il ${p.d.getDate()} ${MESI3[p.d.getMonth()]}</span><b>${eur0(p.tot)}</b></div>` : ``}`;
   }
-  // il titolo più vicino a un numero tondo
-  const V = T.map(t => Object.assign({ nome:t.nome, quote:t.quote }, traguardo(t.quote))).filter(t => t.pct > 0).sort((x, y) => y.pct - x.pct)[0];
+  // il titolo più vicino a un numero tondo, fra quelli che ha senso comprare (27-consigli.js)
+  const V = T.filter(t => typeof titoloConsigliabile !== "function" || titoloConsigliabile(t.nome)).map(t => Object.assign({ nome:t.nome, quote:t.quote }, traguardo(t.quote))).filter(t => t.pct > 0).sort((x, y) => y.pct - x.pct)[0];
   const vic = V ? `<div class="qt-vic"><div class="inch-righe"><span><b>${esc(acqNome(V.nome))}</b> · ${qtN(V.quote)} quote</span><span>${qtN(V.manca)} per arrivare a ${qtN(V.b)}</span></div>${qtTraccia(V)}</div>` : ``;
   box.innerHTML = `<section class="sez" style="margin-top:18px"><div class="sez-t" style="align-items:center"><b>Le tue quote</b><button type="button" class="btn testo rip" id="qtCompra"><span class="ms">add</span>Compra</button></div>
     <div class="carta qt-carta" id="qtCarta" role="button" tabindex="0" aria-label="Apri Le tue quote">${testa}${vic}</div></section>`;

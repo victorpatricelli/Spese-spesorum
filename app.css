@@ -2085,3 +2085,18 @@ button.ev-r{cursor:pointer}
 .acq-div .div-m{margin:0}
 .acq-div small{font-size:12.5px;color:var(--card-text-2)}
 .ev-pop > .div-m{margin:0 0 8px 17px}
+
+/* ── suggerimenti (js/27-consigli.js) ── */
+.cons{padding-top:4px;padding-bottom:4px}
+.cons-r{display:flex;align-items:flex-start;gap:12px;padding:14px 0}
+.cons-r + .cons-r{border-top:1px solid var(--rule-2)}
+.cons-ic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--hl-s);color:var(--hl-t)}
+.cons-ic.su{background:var(--warn-s);color:var(--warn)}
+.cons-ic .ms{font-size:21px}
+.cons-tx{flex:1;min-width:0}
+.cons-tx > b{display:block;font-size:15.5px;line-height:21px;font-weight:600;color:var(--ink);overflow-wrap:break-word}
+.cons-tx p{margin:3px 0 0;font-size:14px;line-height:20px;color:var(--ink-2)}
+.cons-az{display:inline-flex;align-items:center;gap:7px;min-height:40px;margin-top:10px;padding:0 15px 0 12px;border:1px solid var(--rule-2);border-radius:20px;background:transparent;color:var(--hl-t);font:600 14px var(--f-ui);cursor:pointer}
+.cons-az .ms{font-size:18px}
+.cons-x{flex:none;width:44px;height:44px;margin:-8px -12px 0 -8px;border:none;border-radius:50%;background:none;color:var(--ink-3);cursor:pointer;display:grid;place-items:center}
+.cons-x .ms{font-size:18px}
