@@ -53,7 +53,8 @@ function acqDaRata(){
   if(acqContoDi.pac == null || acq.conti.indexOf(acqContoDi.pac) === -1 && acqContoDi.pac)
     acqContoDi.pac = s && acq.conti.indexOf(s.conto) !== -1 ? s.conto : acq.conti.find(c => /fineco/i.test(c)) || "";
   if(!acqPacToccato){
-    const L = s && (!u || s.d >= u.d) ? s.voci : u ? u.righe.map(r => ({ n:r.titolo, q:r.q })) : [];
+    const P = typeof pacMio === "function" ? pacMio() : null;           // il PAC scritto da te vince sull'ultima rata
+    const L = P ? P.voci : s && (!u || s.d >= u.d) ? s.voci : u ? u.righe.map(r => ({ n:r.titolo, q:r.q })) : [];
     const vecchie = acqCar.pac;                    // stesse voci: si tengono (prezzo compreso), le rotelle puntano a quelle
     acqCar.pac = L.filter(x => acqTitolo(x.n)).map(x => {
       const v = vecchie.find(y => y.n === x.n); if(!v) return { n:x.n, q:x.q };

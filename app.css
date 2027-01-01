@@ -2100,3 +2100,8 @@ button.ev-r{cursor:pointer}
 .cons-az .ms{font-size:18px}
 .cons-x{flex:none;width:44px;height:44px;margin:-8px -12px 0 -8px;border:none;border-radius:50%;background:none;color:var(--ink-3);cursor:pointer;display:grid;place-items:center}
 .cons-x .ms{font-size:18px}
+.cons-ic.ok{background:var(--good-s);color:var(--good)}
+.pac-st{flex:none;display:flex;align-items:center;gap:2px}
+.pac-st b{min-width:28px;text-align:center;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.pac-st button{width:44px;height:44px;border:none;border-radius:50%;background:var(--sheet-3);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.pac-st button .ms{font-size:20px}

@@ -1,26 +1,29 @@
 /* ══════════ SUGGERIMENTI ══════════
-   Tante regole, pochissime a schermo: due in «Tutto il portafoglio» (la prima
-   dice sempre quali quote, se ce ne sono da comprare), una in Wealth, nella
-   Settimana e nei riquadri di titolo, quote, PAC e dividendi.
-   Ogni regola guarda i dati di adesso e, se non è il suo caso, tace.
+   Tante regole, pochissime a schermo, e a volte nessuna.
+   · «Tutto il portafoglio»: il piano del mese (28-piano-mese.js), fermo, e sotto
+     un suggerimento solo se c'è qualcosa da dire;
+   · Wealth e Settimana: uno, o niente;
+   · riquadri di titolo, quote, PAC e dividendi: uno.
 
-   Da dove vengono: obiettivi di «Asset Allocation», riserva, rata del PAC,
-   aree del mondo, storico, dividendi, budget. Nessuna previsione sui mercati
-   e nessun invito a vendere.
+   Da dove vengono: obiettivi di «Asset Allocation», riserva, PAC, aree del
+   mondo, storico, dividendi, budget. Nessuna previsione sui mercati e nessun
+   invito a vendere.
 
    Una regola è  [id, pagine, tema, peso, funzione(C)]  e la funzione torna null
-   oppure { t:titolo, d:testo, ic:icona, az:azione, p:peso diverso }.
-   · pagine: P portafoglio, W wealth, S settimana, Q quote, A pac, D dividendi
-   · peso: da 85 in su è urgente e passa sempre davanti; sotto, le regole si
-     danno il cambio ogni giorno (chi è uscito da poco aspetta)
-   · tema: due suggerimenti della stessa pagina non hanno mai lo stesso tema;
-     «compra» è quello che dice quali quote
-   Le regole dei singoli titoli sono in CONS_TIT: funzione(C, titolo). */
+   oppure { t:titolo, d:testo, ic:icona, az:azione, p:peso diverso, no:cosa evitare }.
+   · pagine: P portafoglio, W wealth, S settimana, Q quote, A pac, D dividendi,
+     più «e» se è un evento (altre regole e frasi alternative: 29-consigli-altri.js)
+
+   Quando escono da soli:
+   · peso da 85 in su: urgente, sempre;
+   · evento: appena succede, tre giorni al massimo, poi riposa 20 giorni;
+   · tutto il resto: al massimo uno ogni quattro giorni per pagina, e lo stesso
+     non torna prima di 25 giorni. Negli altri giorni silenzio.
+   Con «Un consiglio» si chiede comunque. Quelli che ignori scendono di voto. */
 const CHIAVE_CONS = "spese:consigli";
 let consMem = Object.assign({ visti:{}, no:{}, oggi:{} }, (() => { try{ return JSON.parse(localStorage.getItem(CHIAVE_CONS)) || {}; }catch(e){ return {}; } })());
 const salvaCons = () => { try{ localStorage.setItem(CHIAVE_CONS, JSON.stringify(consMem)); }catch(e){} };
-const CONS_QUANTI = { P:2, W:1, S:1, Q:1, A:1, D:1 };
-const CONS_RIPOSO = 7, CONS_NO = 30;             // giorni: prima di rivederlo, e dopo «Non mi serve»
+const CONS_NO = 30, CONS_RIPOSO = 25, CONS_RIPOSO_EV = 20, CONS_DURATA_EV = 3, CONS_PAUSA = 4;   // giorni
 const COMM_ETF = 3.5;                            // commissione tipica di un ordine singolo su Fineco
 const consGiorno = () => Math.round(oggiMs() / 864e5);
 
@@ -138,7 +141,7 @@ function creaQuadro(){
   C.speseP = prova(() => perMese(righeSch(), C.K - 1, C.K - 1)[0], 0);
   C.etf = C.pos.filter(p => C.buono(p)).sort((x, y) => (inRata[y.nome] || 0) * y.pr - (inRata[x.nome] || 0) * x.pr)[0] || null;   // l'ETF di riferimento
   C.piano = C.stop ? [] : prova(() => quoteDa(C, C.imp), []);
-  return C;
+  return quadroPiu(C);
 }
 
 /* quali e quante quote intere con x euro: diviso in proporzione a quanto manca a
@@ -168,28 +171,27 @@ const senzaComm = C => C.gratis ? " Dentro il PAC non paghi commissioni." : "";
 /* ══════════ LE REGOLE ══════════ */
 const CONSIGLI = [
 /* ── quali quote ── */
-["quote-mese", "PWSQA", "compra", 72, C => C.piano.length && { ic:"shopping_bag", t:`${C.quando}: ${cPiano(C.piano)}`,
+["quote-mese", "QA", "compra", 72, C => C.piano.length && { ic:"shopping_bag", t:`Il piano del mese: ${cPiano(C.piano)}`,
   d:`Circa ${eur0(C.piano.spesa)}, sulle voci più lontane dal tuo obiettivo.${cAnche(C) || senzaComm(C)}`, az:cPrep(C.piano) }],
-["voce-prima", "PWSQA", "compra", 62, C => { const v = C.sotto[0]; if(C.stop || !v || !v.str) return null; const n = Math.ceil(v.manca / v.str.pr);
+["voce-prima", "WSQA", "compra", 62, C => { const v = C.sotto[0]; if(C.stop || !v || !v.str) return null; const n = Math.ceil(v.manca / v.str.pr);
   return { ic:"flag", t:`${v.et}: ${cQ(n)} per arrivare all'obiettivo`, d:`Oggi pesa il ${pc1(v.peso)}, l'obiettivo è ${pcb(v.quota)}%. È la voce più indietro: ${cQ(n)} di ${cN(v.str.nome)} valgono ${eur0(n * v.str.pr)}, da fare un po' alla volta.`, az:["tit", v.str.nome] }; }],
-["voce-seconda", "PSQA", "compra", 52, C => { const v = C.sotto[1]; if(C.stop || !v || !v.str) return null; const n = Math.max(1, Math.floor(C.imp * .35 / v.str.pr));
+["voce-seconda", "Q", "compra", 52, C => { const v = C.sotto[1]; if(C.stop || !v || !v.str) return null; const n = Math.max(1, Math.floor(C.imp * .35 / v.str.pr));
   return { ic:"flag", t:`Non dimenticare ${v.et}: ${cQ(n)}`, d:`Mancano ${eur0(v.manca)} all'obiettivo. ${cMaiu(cQ(n))} di ${cN(v.str.nome)} costano ${eur0(n * v.str.pr)}, circa un terzo della rata.`, az:cPrep([{ n:v.str.nome, q:n }]) }; }],
-["voce-chiude", "PWSQ", "compra", 74, C => { const v = C.sotto.slice().reverse().find(x => x.str && x.manca <= C.imp); if(C.stop || !v) return null; const n = Math.ceil(v.manca / v.str.pr);
+["voce-chiude", "WQ", "compra", 74, C => { const v = C.sotto.slice().reverse().find(x => x.str && x.manca <= C.imp); if(C.stop || !v) return null; const n = Math.ceil(v.manca / v.str.pr);
   return { ic:"task_alt", t:`${v.et}: ${cQ(n)} e sei a posto`, d:`Mancano solo ${eur0(v.manca)}: con ${cN(v.str.nome)} ci arrivi in una volta.`, az:cPrep([{ n:v.str.nome, q:n }]) }; }],
-["una-in-piu", "PQA", "compra", 60, C => { const L = C.piano; if(!L.length || !(L.resto > 0)) return null;
+["una-in-piu", "QA", "compra", 60, C => { const L = C.piano; if(!L.length || !(L.resto > 0)) return null;
   const r = L.slice().sort((x, y) => x.pr - y.pr)[0], m = r.pr - L.resto; if(!(m > 0 && m <= 25)) return null;
   return { ic:"add_circle", t:`${C.quando}, con ${eur0(Math.ceil(m))} in più: ${cPiano(L.map(x => x === r ? { n:x.n, q:x.q + 1 } : x))}`, d:`La rata da ${eur0(C.imp)} lascia ${eur0(L.resto)} di resto: aggiungendo poco entra una quota in più di ${cN(r.n)}.`, az:cPrep(L.map(x => x === r ? { n:x.n, q:x.q + 1 } : x)) }; }],
-["tondo", "PQA", "compra", 58, C => { if(C.stop) return null; const L = C.pos.filter(C.buono).map(p => ({ p:p, k:traguardo(p.q) })).filter(x => x.k.manca * x.p.pr <= C.imp && x.k.pct > .3).sort((x, y) => x.k.manca * x.p.pr - y.k.manca * y.p.pr)[0];
+["tondo", "Q", "compra", 58, C => { if(C.stop) return null; const L = C.pos.filter(C.buono).map(p => ({ p:p, k:traguardo(p.q) })).filter(x => x.k.manca * x.p.pr <= C.imp && x.k.pct > .3).sort((x, y) => x.k.manca * x.p.pr - y.k.manca * y.p.pr)[0];
   return L && { ic:"trophy", t:`${cN(L.p.nome)}: ${cQ(L.k.manca)} per arrivare a ${qtN(L.k.b)}`, d:`Ne hai ${qtN(L.p.q)}. Costano ${eur0(L.k.manca * L.p.pr)} e la voce non è sopra obiettivo: il numero tondo è solo una scusa in più.`, az:cPrep([{ n:L.p.nome, q:L.k.manca }]) }; }],
-["valore-tondo", "PQ", "compra", 46, C => { if(C.stop) return null; const L = C.pos.filter(C.buono).map(p => { const s = p.v < 10000 ? 1000 : 5000, b = Math.ceil(p.v / s + 1e-9) * s; return { p:p, b:b, n:Math.ceil((b - p.v) / p.pr) }; }).filter(x => x.n * x.p.pr <= C.imp).sort((x, y) => x.n * x.p.pr - y.n * y.p.pr)[0];
+["valore-tondo", "Q", "compra", 46, C => { if(C.stop) return null; const L = C.pos.filter(C.buono).map(p => { const s = p.v < 10000 ? 1000 : 5000, b = Math.ceil(p.v / s + 1e-9) * s; return { p:p, b:b, n:Math.ceil((b - p.v) / p.pr) }; }).filter(x => x.n * x.p.pr <= C.imp).sort((x, y) => x.n * x.p.pr - y.n * y.p.pr)[0];
   return L && { ic:"trophy", t:`${cN(L.p.nome)}: ${cQ(L.n)} per arrivare a ${eur0(L.b)}`, d:`Oggi sei a ${eur0(L.p.v)}. Sono ${eur0(L.n * L.p.pr)}, dentro la rata.`, az:cPrep([{ n:L.p.nome, q:L.n }]) }; }],
 ["sotto-massimo", "PSQ", "compra", 64, C => { if(C.stop) return null; const v = C.sotto.filter(x => x.str && x.str.sottoMax >= .05).sort((x, y) => y.str.sottoMax - x.str.sottoMax)[0]; if(!v) return null; const n = Math.floor(C.imp / v.str.pr); if(n < 1) return null;
   return { ic:"trending_down", t:`${cN(v.str.nome)}: ${pc1(v.str.sottoMax)} sotto il massimo`, d:`È anche sotto obiettivo. Con ${eur0(C.imp)} ne prendi ${cQ(n)}. Può scendere ancora: conta che ti serve, non il prezzo.`, az:["tit", v.str.nome] }; }],
-["meno-di-prima", "PQA", "compra", 55, C => { if(C.stop) return null; const p = C.pos.filter(x => C.buono(x) && x.ult && x.ult.pr && x.ult.giorni > 10 && x.pr < x.ult.pr * .98).sort((x, y) => x.pr / x.ult.pr - y.pr / y.ult.pr)[0]; if(!p) return null;
+["meno-di-prima", "QA", "compra", 55, C => { if(C.stop) return null; const p = C.pos.filter(x => C.buono(x) && x.ult && x.ult.pr && x.ult.giorni > 10 && x.pr < x.ult.pr * .98).sort((x, y) => x.pr / x.ult.pr - y.pr / y.ult.pr)[0]; if(!p) return null;
   return { ic:"sell", t:`${cN(p.nome)}: costa meno dell'ultima volta`, d:`${eur(p.pr)} contro ${eur(p.ult.pr)} del ${dataCorta(p.ult.d)}: la stessa cifra compra più quote.`, az:["tit", p.nome] }; }],
 ["piu-di-prima", "PQA", "testa", 42, C => { const p = C.pos.filter(x => C.buono(x) && x.ult && x.ult.pr && x.pr > x.ult.pr * 1.06).sort((x, y) => y.pr / y.ult.pr - x.pr / x.ult.pr)[0]; if(!p) return null;
   return { ic:"trending_up", t:`${cN(p.nome)}: prezzo salito dall'ultimo acquisto`, d:`${pcs(p.pr / p.ult.pr - 1)} dal ${dataCorta(p.ult.d)}. Aspettare che torni a quel prezzo è una scommessa: la rata fa la media da sola.`, az:["tit", p.nome] }; }],
-["niente-da-comprare", "PSQ", "compra", 50, C => C.fatta && !C.ora && { ic:"check_circle", t:"Per questo mese non c'è altro da comprare", d:`La rata è fatta e la liquidità che resta è la tua riserva.${C.pross ? " Prossima rata verso il " + C.pross.d.getDate() + " " + MESI3[C.pross.d.getMonth()] + "." : ""}` }],
 ["extra-quote", "PWQ", "compra", 82, C => { if(C.stop || C.extra < 300 || C.extra < C.rata * .25) return null; const L = quoteDa(C, giuA10(C.extra)); if(!L.length) return null;
   return { ic:"savings", t:`Oltre la riserva hai ${eur0(C.extra)}: ${cPiano(L)}`, d:"Rata esclusa. Se non ti servono per spese vicine, puoi usarli per le voci rimaste indietro.", az:cPrep(L) }; }],
 ["avanzo-quote", "PWQ", "compra", 57, C => { const A = C.av; if(C.stop || !A || !A.ok || A.sotto || !(A.tot >= 40) || !C.etf) return null; const n = Math.floor(A.tot / C.etf.pr); if(n < 1) return null;
@@ -267,14 +269,12 @@ const CONSIGLI = [
 ["mese-verde", "PS", "mercato", 42, C => C.ms && C.ms.r >= .03 && { ic:"calendar_month", t:`${cMaiu(nomeMeseK(C.K - 1))} ha chiuso a ${pcs(C.ms.r)}`, d:"Buon mese, ma non è un motivo per comprare di più adesso: resta sulla solita rata." }],
 ["tre-su", "PS", "mercato", 32, C => C.ult3.length === 3 && C.ult3.every(x => x.r > 0) && { ic:"trending_up", t:"Tre mesi positivi di fila", d:"Quando va bene si tende a prendere più rischio. I pesi che hai scelto valgono anche adesso." }],
 ["tre-giu", "PWS", "mercato", 56, C => C.ult3.length === 3 && C.ult3.every(x => x.r < 0) && { ic:"trending_down", t:"Tre mesi negativi di fila", d:"È la parte noiosa del piano, e quella che conta: le quote comprate ora costano meno di tre mesi fa." }],
-["controlla-meno", "S", "testa", 34, C => C.fatta && { ic:"self_improvement", t:"Puoi chiudere l'app fino alla prossima rata", d:"Non c'è niente da decidere prima: guardare ogni sera non cambia quante quote avrai." }],
 
 /* ── ritmo del PAC ── */
-["rata-vicina", "PWA", "ritmo", 86, C => !C.fatta && C.fra != null && C.fra >= 0 && C.fra <= 4 && { ic:"event", t:`Rata ${cGiorni(C.fra)}: circa ${eur0(C.pross.tot)}`, d:"Data stimata dalle ultime. Controlla che su Fineco ci siano i soldi, dividendi compresi, o gli ordini non partono.", az:["pac"] }],
-["rata-arriva", "PWSA", "ritmo", 52, C => !C.fatta && C.fra > 4 && C.fra <= 20 && { ic:"event", t:`Prossima rata verso il ${C.pross.d.getDate()} ${MESI3[C.pross.d.getMonth()]}`, d:`Circa ${eur0(C.pross.tot)} ai prezzi di oggi.${C.div30 >= 10 ? " I dividendi dell'ultimo mese ne coprono " + eur0(Math.min(C.div30, C.pross.tot)) + "." : ""}`, az:["pac"] }],
-["rata-ritardo", "PWA", "ritmo", 80, C => C.ultRata && C.pross && !C.fatta && C.g >= C.pross.g + 6 && kDaM(C.ultRata.d) < C.K && { ic:"event_busy", t:"Questo mese non vedo la rata", d:`Di solito arriva verso il ${C.pross.g}. Se Fineco l'ha eseguita, registrala; se è stata rifiutata, controlla il saldo.`, az:["rata"] }],
-["rata-sopra", "PA", "ritmo", 63, C => { const v = C.sopra.find(x => x.g !== "az" && C.ultRata && C.ultRata.righe.some(r => consGruppo(r.titolo, r.ticker, "ETF") === x.g)); return v && { ic:"tune", t:`Nell'ultima rata c'era ancora ${v.et}`, d:`È una voce sopra obiettivo. Se hai già cambiato il PAC su Fineco è tutto a posto: l'app se ne accorge alla prossima rata.`, az:["pac"] }; }],
-["rata-manca", "PA", "ritmo", 56, C => { const v = C.sotto.find(x => C.ultRata && !C.ultRata.righe.some(r => consGruppo(r.titolo, r.ticker, "ETF") === x.g)); return v && { ic:"tune", t:`${v.et}: manca nella tua rata`, d:`La voce è sotto obiettivo di ${eur0(v.manca)}. Una o due quote al mese nel PAC la riportano su senza pensarci.`, az:["pac"] }; }],
+["rata-vicina", "PWA", "ritmo", 86, C => !C.fatta && C.fra != null && C.fra >= (C.pac ? 1 : 0) && C.fra <= (C.pac ? 2 : 4) && { ic:"event", t:`Rata ${cGiorni(C.fra)}: circa ${eur0(C.pross.tot)}`, d:(C.pac ? "" : "Data stimata dalle ultime. ") + "Controlla che su Fineco ci siano i soldi, dividendi compresi, o gli ordini non partono.", az:["pac"] }],
+["rata-ritardo", "PWA", "ritmo", 80, C => C.ultRata && !(C.pac && C.g <= C.pac.g + 5) && C.pross && !C.fatta && C.g >= C.pross.g + 6 && kDaM(C.ultRata.d) < C.K && { ic:"event_busy", t:"Questo mese non vedo la rata", d:`Di solito arriva verso il ${C.pross.g}. Se Fineco l'ha eseguita, registrala; se è stata rifiutata, controlla il saldo.`, az:["rata"] }],
+["rata-sopra", "PA", "ritmo", 63, C => { const v = !C.pac && C.sopra.find(x => x.g !== "az" && C.ultRata && C.ultRata.righe.some(r => consGruppo(r.titolo, r.ticker, "ETF") === x.g)); return v && { ic:"tune", t:`Nell'ultima rata c'era ancora ${v.et}`, d:`È una voce sopra obiettivo. Se hai già cambiato il PAC su Fineco è tutto a posto: l'app se ne accorge alla prossima rata.`, az:["pac"] }; }],
+["rata-manca", "PA", "ritmo", 56, C => { const v = !C.pac && C.sotto.find(x => C.ultRata && !C.ultRata.righe.some(r => consGruppo(r.titolo, r.ticker, "ETF") === x.g)); return v && { ic:"tune", t:`${v.et}: manca nella tua rata`, d:`La voce è sotto obiettivo di ${eur0(v.manca)}. Una o due quote al mese nel PAC la riportano su senza pensarci.`, az:["pac"] }; }],
 ["fila", "PSQA", "ritmo", 44, C => C.fila >= 3 && { ic:"local_fire_department", t:`${C.fila} mesi di fila con almeno un acquisto`, d:"La costanza conta più del prezzo di ogni singola quota. Il prossimo mese allunga la serie." }],
 ["fermo", "PWQA", "ritmo", 76, C => !C.stop && C.acq.length && C.acq[0].k < C.K - 1 && { ic:"pause_circle", t:`Nessun acquisto da ${cMesi(C.K - C.acq[0].k)}`, d:`Se non è una scelta, riparti piccolo: ${C.etf ? cQ(1) + " di " + cN(C.etf.nome) + " costa " + eur0(C.etf.pr) : "anche una quota sola"}.` }],
 ["rate-tonde", "PA", "ritmo", 48, C => C.rate.length && (C.rate.length % 12 === 0 || C.rate.length === 6) && { ic:"celebration", t:`${C.rate.length} rate del PAC`, d:`In tutto ${eur0(C.rate.reduce((t, r) => t + r.tot, 0))}, messi senza dover scegliere il momento.`, az:["pac"] }],
@@ -282,7 +282,7 @@ const CONSIGLI = [
 ["quote-anno", "QAP", "ritmo", 38, C => { const e = C.etf; return e && e.y >= 5 && { ic:"stacks", t:`${cN(e.nome)}: +${cQ(e.y)} in 12 mesi`, d:`Ora ne hai ${qtN(e.q)}. Allo stesso ritmo, fra un anno sono ${qtN(Math.round(e.q + e.y))}.`, az:["tit", e.nome] }; }],
 
 /* ── anno e stagioni ── */
-["anno-nuovo", "PWQA", "anno", 70, C => C.mese === 1 && C.rata > 0 && C.etf && { ic:"calendar_today", t:`Nuovo anno: 12 rate fanno ${eur0(C.rata * 12)}`, d:`Ai prezzi di oggi sarebbero circa ${cQ(Math.floor(C.rata * 12 / C.etf.pr))} di ${cN(C.etf.nome)}, se andasse tutto lì.${C.vPrec > 0 ? " L'anno scorso hai versato " + eur0(C.vPrec) + "." : ""}` }],
+["anno-nuovo", "PWQA", "anno", 70, C => C.mese === 1 && C.g <= 15 && C.rata > 0 && C.etf && { ic:"calendar_today", t:`Nuovo anno: 12 rate fanno ${eur0(C.rata * 12)}`, d:`Ai prezzi di oggi sarebbero circa ${cQ(Math.floor(C.rata * 12 / C.etf.pr))} di ${cN(C.etf.nome)}, se andasse tutto lì.${C.vPrec > 0 ? " L'anno scorso hai versato " + eur0(C.vPrec) + "." : ""}` }],
 ["rata-inflazione", "WA", "anno", 54, C => C.mese <= 2 && C.rata > 0 && { ic:"upgrade", t:`Ritocco di gennaio: +${eur0(Math.max(5, C.rata * .02))} al mese`, d:"È il 2% della rata: serve solo a tenere il passo dei prezzi. Se il budget non lo regge, lascia com'è." }],
 ["primo-trimestre", "PW", "anno", 36, C => C.mese === 4 && C.vAnno != null && C.I && { ic:"calendar_today", t:`Tre mesi: versati ${eur0(C.vAnno)}`, d:`A questo ritmo chiudi l'anno a circa ${eur0(C.vAnno * 4)}.` }],
 ["meta-anno", "PW", "anno", 46, C => (C.mese === 6 || C.mese === 7) && C.vAnno != null && C.I && { ic:"calendar_today", t:`Metà anno: versati ${eur0(C.vAnno)}`, d:C.vAnno >= C.I.obiettivo * 6 ? "Sei in pari con il tuo obiettivo mensile, o avanti." : `Per l'obiettivo di ${eur0(C.I.obiettivo * 12)} servono circa ${eur0((C.I.obiettivo * 12 - C.vAnno) / (13 - C.mese))} al mese.` }],
@@ -292,7 +292,7 @@ const CONSIGLI = [
 ["bollo", "W", "anno", 26, C => (C.mese === 12 || C.mese === 1) && { ic:"receipt_long", t:`Bollo sui titoli: circa ${eur0(C.tot * .002)} l'anno`, d:"È lo 0,2% di quello che hai investito. Tienine un po' sul conto, così non tocca la rata." }],
 
 /* ── dividendi ── */
-["div-un-euro", "PD", "dividendi", 50, C => { const p = C.paga; if(!p || C.stop) return null; const n = Math.ceil(12 / p.div); return { ic:"payments", t:`+€ 1 al mese: ${cQ(n)} di ${cN(p.nome)}`, d:`Costano ${eur0(n * p.pr)} e portano circa ${eur(n * p.div)} netti l'anno, in media.`, az:cPrep([{ n:p.nome, q:n }]) }; }],
+["div-un-euro", "D", "dividendi", 50, C => { const p = C.paga; if(!p || C.stop) return null; const n = Math.ceil(12 / p.div); return { ic:"payments", t:`+€ 1 al mese: ${cQ(n)} di ${cN(p.nome)}`, d:`Costano ${eur0(n * p.pr)} e portano circa ${eur(n * p.div)} netti l'anno, in media.`, az:cPrep([{ n:p.nome, q:n }]) }; }],
 ["div-decina", "PWD", "dividendi", 54, C => { const p = C.paga, m = C.divAnno / 12; if(!p || !(m > 1)) return null; const b = Math.ceil(m / 10 + 1e-6) * 10, n = Math.ceil((b - m) * 12 / p.div), r = Math.ceil(n * p.pr / 100) * 100;
   return { ic:"payments", t:`Da ${eur0(m)} a ${eur0(b)} al mese di dividendi`, d:`Servono circa ${cQ(n)} di ${cN(p.nome)}, ${eur0(r)} ai prezzi di oggi. Netti, in media sull'anno.`, az:["tit", p.nome] }; }],
 ["div-cento", "WD", "dividendi", 42, C => { const p = C.paga, m = C.divAnno / 12; return p && m > 1 && m < 100 && { ic:"payments", t:`Dividendi: sei al ${Math.round(m)}% dei 100 € al mese`, d:`Circa ${eur0(m)} netti al mese in media. Per il resto servono ${eur0((100 - m) * 12 / (p.div / p.pr))} in ${cN(p.nome)}: è un obiettivo di anni.` }; }],
@@ -338,7 +338,7 @@ const CONSIGLI = [
 /* ══════════ regole del singolo titolo ══════════ */
 const CONS_TIT = [
 ["sotto", 70, (C, p, v) => C.buono(p) && v.giu && !C.stop && { ic:"flag", t:`Voce ${v.et} sotto obiettivo: questo serve`, d:`Mancano ${eur0(v.manca)}, circa ${cQ(Math.ceil(v.manca / p.pr))}. Con la rata puoi prenderne un po' ogni mese.`, az:(() => { const r = C.piano.find(x => x.n === p.nome); return r ? cPrep([r]) : null; })() }],
-["rata", 62, (C, p) => { const r = C.piano.find(x => x.n === p.nome); return r && { ic:"shopping_bag", t:`${C.quando}: ${cQ(r.q)}`, d:`Circa ${eur0(r.q * r.pr)} su ${eur0(C.imp)}, in base a quanto manca alle tue voci.${senzaComm(C)}`, az:cPrep([r]) }; }],
+["rata", 62, (C, p) => { const r = C.piano.find(x => x.n === p.nome); return r && { ic:"shopping_bag", t:`Nel piano del mese: ${cQ(r.q)}`, d:`Circa ${eur0(r.q * r.pr)}, la parte che tocca a questa voce.${senzaComm(C)}`, az:cPrep([r]) }; }],
 ["sopra", 76, (C, p, v) => v && v.su && p.g !== "az" && { ic:"balance", t:`Voce ${v.et} sopra obiettivo`, d:`Di ${eur0(-v.manca)}. Tieni quello che hai: per ora altre quote non servono.` }],
 ["linea", 44, (C, p, v) => v && !v.su && !v.giu && p.g !== "az" && { ic:"verified", t:`Voce ${v.et} in linea`, d:`Pesa il ${pc1(v.peso)}, l'obiettivo è ${pcb(v.quota)}%. Basta la sua parte della rata.` }],
 ["vecchio", 74, (C, p, v) => p.g === "mondo" && v && v.str && v.str !== p && !C.inRata[p.nome] && !(p.ult && p.ult.giorni <= 45) && { ic:"content_copy", t:`Adesso compri ${cN(v.str.nome)}`, d:"Questo può restare fermo e crescere da solo: nella voce World contano insieme." }],
@@ -367,43 +367,74 @@ const CONS_TIT = [
 
 /* ══════════ scelta ══════════ */
 const consCaso = s => { let h = 2166136261; for(let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 13; h = Math.imul(h, 1540483477); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
-function consApplica(r, f){ let x = null; try{ x = f(); }catch(e){ x = null; }
-  if(!x || !x.t || /NaN|undefined|Infinity/.test(x.t + x.d)) return null; x.t = articoli(x.t); x.d = articoli(x.d || ""); return Object.assign({ id:r.id, tema:r.tema, p:r.p }, x); }
+/* frase da usare: la prossima della lista a ogni nuova uscita, ferma per tutto il giorno */
+function consFrase(id, x){
+  const v = consMem.visti[id], n = v ? (v.u === consGiorno() ? v.t - 1 : v.t) : 0, F = CONS_FRASI[id] || {};
+  const scegli = (base, alt) => { const L = (alt ? alt.map(y => y || base) : [].concat(base)); return L[n % L.length]; };
+  x.t = scegli(x.t, F.t); x.d = scegli(x.d, F.d) || ""; return x;
+}
+function consApplica(r, f){ let x = null; try{ x = f(); if(x && x.t) x = consFrase(r.id, Object.assign({}, x)); }catch(e){ x = null; }
+  if(!x || !x.t || /NaN|undefined|Infinity/.test(x.t + x.d)) return null; x.t = articoli(x.t); x.d = articoli(x.d); return Object.assign({ id:r.id, tema:r.tema, p:r.p }, x); }
 function consValidi(pag){
   const C = quadro(); if(!C) return [];
   if(pag.startsWith("T:")){ const p = C.p(pag.slice(2)), L = []; if(!p) return L; const v = C.voce(p.g);
     CONS_TIT.forEach(r => { const x = consApplica({ id:pag + ":" + r[0], tema:r[0], p:r[1] }, () => r[2](C, p, v)); if(x) L.push(x); }); return L; }
-  return CONSIGLI.filter(r => r[1].indexOf(pag) >= 0).map(r => consApplica({ id:r[0], tema:r[2], p:r[3] }, () => r[4](C))).filter(Boolean);
+  return CONSIGLI.filter(r => r[1].indexOf(pag) >= 0).map(r => consApplica({ id:r[0], tema:r[2], p:r[3] }, () => r[4](C))).filter(Boolean)
+    .map(x => { if(!x.no && x.id in CONS_EVITA) x.no = CONS_EVITA[x.id] || C.sopra.filter(v => v.g !== "az").map(v => v.g); return x; });
 }
-/* stabile per tutta la giornata; «salta» contiene quelli già cambiati oggi */
+/* parole che contano, per non ripetersi: radici di 5 lettere, senza quelle di tutti i giorni */
+const CONS_COMUNI = /^(quest|quell|quota|quote|circa|mesi|mese|world|emerg|europ|azion|porta|obiet|prima|ancor|sopra|sotto)/;
+const consRadici = t => [...new Set(String(t).toLowerCase().replace(/&[a-z]+;|[^a-zà-ú ]/g, " ").split(/\s+/).filter(w => w.length >= 5).map(w => w.slice(0, 5)).filter(w => !CONS_COMUNI.test(w)))];
+const consComuni = (a, b) => a.filter(w => b.indexOf(w) >= 0).length;
+
+/* Cosa mostrare. «chiesto» = hai toccato «Un consiglio»: valgono tutte, anche nei giorni di silenzio. */
 function consScegli(pag){
-  const g = consGiorno(), M = consMem;
-  if(M.oggi.g !== g) M.oggi = { g:g, scelti:{}, salta:{} };
-  Object.keys(M.visti).forEach(k => { if(g - M.visti[k] > 40) delete M.visti[k]; });
-  const T = pag.startsWith("T:"), altrove = {}, n = T ? 1 : CONS_QUANTI[pag] || 1;
-  Object.keys(M.oggi.scelti).forEach(k => { if(k !== pag) M.oggi.scelti[k].forEach(id => { altrove[id] = true; }); });
-  const salta = M.oggi.salta[pag] || [], prima = M.oggi.scelti[pag] || [];
+  const g = consGiorno(), M = consMem, C = quadro(); if(!C) return [];
+  if(M.v !== 2){ M.visti = {}; M.pausa = {}; M.parole = []; M.v = 2; }
+  if(!M.oggi || M.oggi.g !== g) M.oggi = { g:g, scelti:{}, salta:{}, chiesto:{} };
+  Object.keys(M.visti).forEach(k => { if(g - M.visti[k].u > 200) delete M.visti[k]; });
+  M.parole = (M.parole || []).filter(x => g - x.g <= 5);
+  const T = pag.startsWith("T:"), auto = "PWS".indexOf(pag) >= 0, O = M.oggi, chiesto = !!O.chiesto[pag], altrove = {};
+  Object.keys(O.scelti).forEach(k => { if(k !== pag && !k.startsWith("T:")) O.scelti[k].forEach(id => { altrove[id] = true; }); });
+  const salta = O.salta[pag] || [], prima = O.scelti[pag] || [], fermo = C.sp && C.sp.s === "fatto";
   let L = consValidi(pag).filter(x => !(M.no[x.id] > g));
-  const nuovi = L.filter(x => salta.indexOf(x.id) < 0); if(nuovi.length >= n) L = nuovi; else if(salta.length) delete M.oggi.salta[pag];   // finiti: si ricomincia
-  const voto = x => x.p >= (altrove[x.id] ? 95 : 85) ? 1000 + x.p : x.p + consCaso(x.id + g + pag) * 34 - (M.visti[x.id] != null && M.visti[x.id] !== g && g - M.visti[x.id] < CONS_RIPOSO ? 26 : 0)
-    - (altrove[x.id] ? 60 : 0) + (prima.indexOf(x.id) >= 0 ? 200 : 0);
+  const urg = x => x.p >= (altrove[x.id] ? 95 : 85);
+  const pronto = x => {
+    if(urg(x) || prima.indexOf(x.id) >= 0) return true;
+    const v = M.visti[x.id], giorni = v ? g - v.u : 999;
+    if(!auto) return x.p + consStima(x.id) >= 38;
+    if(altrove[x.id]) return false;
+    if(CONS_EVENTI.has(x.id)) return !v || giorni > CONS_RIPOSO_EV || (giorni <= 1 && v.n < CONS_DURATA_EV);
+    // stato delle cose: solo ogni tanto, e mai a riempire un mese già sistemato
+    return x.p + consStima(x.id) >= (fermo ? 46 : 38) && giorni > CONS_RIPOSO * (consStima(x.id) <= -16 ? 2 : 1) && g - ((M.pausa || {})[pag] || 0) >= CONS_PAUSA;
+  };
+  if(chiesto){ const N = L.filter(x => salta.indexOf(x.id) < 0); if(N.length) L = N; else delete O.salta[pag]; } else L = L.filter(pronto);
+  const dette = (M.parole || []).filter(x => x.g !== g || x.pag !== pag).flatMap(x => x.w), pianoW = pag === "P" && C.sp ? consRadici((testoPiano(C) || {}).t || "") : [];
+  const voto = x => { const v = M.visti[x.id]; return (urg(x) ? 1000 + x.p * 10 : 0) + x.p + consStima(x.id) + consCaso(x.id + g + pag) * (urg(x) ? .9 : 26) - 7 * consComuni(consRadici(x.t), dette) - 20 * consComuni(consRadici(x.t), pianoW)
+    - (v && v.u !== g && g - v.u < 12 && !CONS_EVENTI.has(x.id) ? 24 : 0) - (altrove[x.id] ? 60 : 0) + (prima.indexOf(x.id) >= 0 && !urg(x) ? 200 : 0) + (CONS_EVENTI.has(x.id) && auto ? 14 : 0); };
   L = L.map(x => Object.assign(x, { voto:voto(x) })).sort((x, y) => y.voto - x.voto);
-  const out = [], metti = x => { if(x && out.length < n && !out.some(y => y.id === x.id || y.tema === x.tema)) out.push(x); };
-  if(pag === "P"){ metti(L.find(x => x.p >= 95)); metti(L.find(x => x.tema === "compra")); L.filter(x => x.tema !== "compra").forEach(metti); }
-  L.forEach(metti);
-  M.oggi.scelti[pag] = out.map(x => x.id);
-  out.forEach(x => { M.visti[x.id] = g; });
+  const out = L.slice(0, 1);
+  // in Portafoglio un secondo solo quando succedono davvero due cose importanti
+  if(pag === "P" && out[0] && !chiesto){ const s = L.find(x => x !== out[0] && x.p >= 72 && CONS_EVENTI.has(x.id) && x.tema !== out[0].tema && consComuni(consRadici(x.t), consRadici(out[0].t)) < 2); if(s && out[0].p >= 72) out.push(s); }
+  O.scelti[pag] = out.map(x => x.id);
+  out.forEach(x => { const v = M.visti[x.id];
+    if(!v || v.u !== g) M.visti[x.id] = { u:g, n:v && g - v.u === 1 ? v.n + 1 : 1, t:(v ? v.t : 0) + 1 };
+    if(auto && !chiesto && !urg(x) && !CONS_EVENTI.has(x.id)) (M.pausa = M.pausa || {})[pag] = g;
+    consSegna(x); });
+  if(!T){ M.parole = M.parole.filter(x => !(x.g === g && x.pag === pag)); if(out.length) M.parole.push({ g:g, pag:pag, w:out.flatMap(x => consRadici(x.t)) }); }
   salvaCons();
   return out;
 }
 
 /* ══════════ disegno e tocchi ══════════ */
-const CONS_TASTI = { prep:["shopping_bag", "Prepara acquisto"], mom:["calculate", "Vedi il conto"], tit:["open_in_new", "Apri il titolo"], pac:["autorenew", "Apri il PAC"], rata:["autorenew", "Registra la rata"], div:["payments", "Apri i dividendi"], quote:["stacks", "Le tue quote"] };
+const CONS_TASTI = { prep:["shopping_bag", "Prepara acquisto"], mom:["calculate", "Vedi il conto"], tit:["open_in_new", "Apri il titolo"], pac:["autorenew", "Apri il PAC"], rata:["autorenew", "Registra la rata"], div:["payments", "Apri i dividendi"], quote:["stacks", "Le tue quote"], pacmod:["edit", "Il tuo PAC"] };
 const consVivi = {};
 function consHtml(pag){
-  const L = consScegli(pag); consVivi[pag] = L; if(!L.length) return "";
-  return `<div class="sez-t" style="align-items:center"><b>${L.length > 1 ? "Suggerimenti" : "Suggerimento"}</b><button type="button" class="btn testo rip" data-cons-altro><span class="ms">refresh</span>${L.length > 1 ? "Altri" : "Un altro"}</button></div>
-    <div class="carta cons">${L.map((x, i) => { const a = x.az && CONS_TASTI[x.az[0]], qui = a && !(x.az[0] === "pac" && pag === "A") && !(x.az[0] === "quote" && pag === "Q") && !(x.az[0] === "div" && pag === "D");
+  const C = quadro(), L = consScegli(pag); consVivi[pag] = L;
+  const P = pag === "P" && C ? pianoHtml(C) : ""; if(!L.length && !P) return "";
+  const capo = P ? "Il piano di " + MESI[C.mese-1].toLowerCase() : L.length > 1 ? "Suggerimenti" : "Suggerimento";
+  return `<div class="sez-t" style="align-items:center"><b>${capo}</b><button type="button" class="btn testo rip" data-cons-altro><span class="ms">${L.length ? "refresh" : "lightbulb"}</span>${L.length ? "Un altro" : "Un consiglio"}</button></div>
+    <div class="carta cons">${P}${L.map((x, i) => { const a = x.az && CONS_TASTI[x.az[0]], qui = a && !(x.az[0] === "pac" && pag === "A") && !(x.az[0] === "quote" && pag === "Q") && !(x.az[0] === "div" && pag === "D");
       return `<div class="cons-r"><span class="cons-ic${x.p >= 85 ? " su" : ""}"><span class="ms f" aria-hidden="true">${x.ic || "lightbulb"}</span></span>
         <div class="cons-tx"><b>${x.t}</b>${x.d ? `<p>${x.d}</p>` : ``}${qui ? `<button type="button" class="cons-az rip" data-cons-az="${i}"><span class="ms" aria-hidden="true">${a[0]}</span>${a[1]}</button>` : ``}</div>
         <button type="button" class="cons-x" data-cons-no="${i}" aria-label="Non mi serve: nascondi per un mese"><span class="ms">close</span></button></div>`; }).join("")}</div>`;
@@ -421,7 +452,7 @@ function preparaAcquisto(L){
   toast("Quote nel vassoio: registra dopo averle comprate");
 }
 function consAzione(az){
-  const fai = () => ({ prep:() => preparaAcquisto(az[1]), mom:apriMomento, tit:() => apriTitolo(az[1]), pac:apriSchedaPac, rata:vaiAllaRata, div:apriSchedaDividendi, quote:apriSchedaQuote })[az[0]]();
+  const fai = () => ({ prep:() => preparaAcquisto(az[1]), mom:apriMomento, tit:() => apriTitolo(az[1]), pac:apriSchedaPac, rata:vaiAllaRata, div:apriSchedaDividendi, quote:apriSchedaQuote, pacmod:apriPacMio })[az[0]]();
   if($("titSh").classList.contains("on")){ chiudiTitolo(); setTimeout(fai, 320); }
   else if(schPila.length) chiudiScheda(fai); else fai();
 }
@@ -429,9 +460,9 @@ document.addEventListener("click", e => {
   const s = e.target.closest && e.target.closest("[data-cons]"); if(!s) return;
   const pag = s.dataset.cons, L = consVivi[pag] || [], rifai = () => { const h = consHtml(pag); if(h) s.innerHTML = h; else s.remove(); };
   const a = e.target.closest("[data-cons-az]"), no = e.target.closest("[data-cons-no]");
-  if(a){ const x = L[+a.dataset.consAz]; if(x){ vibra("tap"); consAzione(x.az); } }
-  else if(no){ const x = L[+no.dataset.consNo]; if(!x) return; vibra("tap"); consMem.no[x.id] = consGiorno() + CONS_NO; rifai(); toast("Non lo rivedi per un mese"); }
-  else if(e.target.closest("[data-cons-altro]")){ vibra("tap"); const o = consMem.oggi.salta; o[pag] = (o[pag] || []).concat(L.map(x => x.id)); consMem.oggi.scelti[pag] = []; rifai(); }
+  if(a){ const x = L[+a.dataset.consAz]; if(x){ vibra("tap"); (consMem.scarti = consMem.scarti || {})[x.id] = 0; consAzione(x.az); } }
+  else if(no){ const x = L[+no.dataset.consNo]; if(!x) return; vibra("tap"); consMem.no[x.id] = consGiorno() + CONS_NO; const S = consMem.scarti = consMem.scarti || {}; S[x.id] = (S[x.id] || 0) + 1; if(consMem.log) delete consMem.log[x.id]; consMem.oggi.scelti[pag] = []; rifai(); toast("Non lo rivedi per un mese"); }
+  else if(e.target.closest("[data-cons-altro]")){ vibra("tap"); const o = consMem.oggi.salta; consMem.oggi.chiesto[pag] = true; o[pag] = (o[pag] || []).concat(L.map(x => x.id)); consMem.oggi.scelti[pag] = []; rifai(); }
 });
 
 /* ── dove compaiono ── */
@@ -447,9 +478,9 @@ const renderTitoloCs = renderTitolo;
 renderTitolo = function(t){ renderTitoloCs(t); sicuro(() => mettiCons($("titBody"), "T:" + t.nome, $("titBody").firstElementChild)); };
 const consInScheda = (f, pag, dopo) => function(box){ f(box); sicuro(() => { if(box.querySelector(".inch")) mettiCons(box, pag, box.querySelector(dopo) || box.querySelector(".inch")); }); };
 renderSchedaQuote = consInScheda(renderSchedaQuote, "Q", ".qt-az");
-renderPac = consInScheda(renderPac, "A", '.cta[data-sc="rata"]');
+const renderPacCs = renderPac;
+renderPac = consInScheda(box => { renderPacCs(box); const b = box.querySelector('.cta[data-sc="rata"]'); if(b) b.insertAdjacentHTML("afterend", `<button type="button" class="btn rip sc-largo" data-piano="pacmod" style="margin-top:8px"><span class="ms">edit</span>${pacMio() ? "Modifica il tuo PAC" : "Scrivi il tuo PAC"}</button>`); }, "A", '[data-piano="pacmod"]');
 renderDividendi = consInScheda(renderDividendi, "D", ".inch");
 
 /* «Le tue quote» in Oggi: il numero tondo vale solo per quello che ha senso comprare */
 function titoloConsigliabile(nome){ let C = null; try{ C = quadro(); }catch(e){} return !C || !C.voci.length || C.buono(C.p(nome)); }
-sicuro(renderQuote);

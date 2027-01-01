@@ -330,7 +330,8 @@ function apriImpPiano(soloObiettivo){
         chiudiScheda(() => sicuro(disegnaPiano));
       };
       if($("pnReset")) $("pnReset").onclick = () => {
-        piano = { v:2, obiettivo:piano.obiettivo, rata:piano.rata };
+        piano = { v:2, obiettivo:piano.obiettivo, rata:piano.rata, pac:piano.pac };
+        if(!piano.pac) delete piano.pac;
         if(piano.rata == null) delete piano.rata;
         if(!piano.obiettivo) delete piano.obiettivo;
         salvaPiano(); chiudiScheda(() => sicuro(disegnaPiano));
