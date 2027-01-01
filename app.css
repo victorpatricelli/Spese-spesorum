@@ -2084,7 +2084,10 @@ button.ev-r{cursor:pointer}
 .acq-div{display:flex;align-items:center;gap:8px;margin:0 0 8px}
 .acq-div .div-m{margin:0}
 .acq-div small{font-size:12.5px;color:var(--card-text-2)}
-.ev-pop > .div-m{margin:0 0 8px 17px}
+.ev-pop.due{max-height:270px;overflow-y:auto;overscroll-behavior:contain}
+.ev-pop.due .ev-l{max-height:none}
+.ev-sez + .ev-sez{margin-top:8px;padding-top:12px;border-top:1px solid var(--rule)}
+.ev-sez > .div-m{margin:0 0 8px 17px}
 
 /* ── suggerimenti (js/27-consigli.js) ── */
 .cons{padding-top:4px;padding-bottom:4px}
