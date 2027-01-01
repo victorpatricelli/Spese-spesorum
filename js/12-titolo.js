@@ -242,6 +242,7 @@ function renderTitolo(t){
         <div><span>Prezzo oggi</span><b>${po ? fmtPrezzo(po) : "—"}</b>${dPz != null ? `<small>${pcs(dPz)} sul carico</small>` : ``}</div>
         <div><span>Prezzo di carico</span><b>${t.pz ? (t.valuta === "USD" ? "$\u00a0" : "€\u00a0") + t.pz.toLocaleString("it-IT",{maximumFractionDigits:2}) : "—"}</b></div>
         <div><span>Costo</span><b>${eur0(costo)}</b></div>
+        ${resaCella(t)}
       </div></div>`;
 
   /* guadagno scomposto */
@@ -316,7 +317,7 @@ function renderTitolo(t){
     </div></section>`;
   }
 
-  $("titBody").innerHTML = hero + rend + vendi + anniH + mesiH + divH;
+  $("titBody").innerHTML = hero + rend + resaCarta(t) + vendi + anniH + mesiH + divH;
 
   if($("titGrSeg")) $("titGrSeg").onclick = e => {
     const b = e.target.closest("[data-g]"); if(!b || b.dataset.g === titGraf) return;
