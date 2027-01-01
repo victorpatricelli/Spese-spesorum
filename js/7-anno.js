@@ -194,7 +194,9 @@ $("yearbody").addEventListener("click", e => {
    A sinistra da dove arrivano i soldi (scheda «Income» del foglio, tramite
    flussi() in Flussi.gs), al centro il totale, a destra dove vanno: le categorie
    di spesa dell'anno (le stesse di sotto) e quello che resta, cioè il risparmio.
-   Se in un anno si spende più di quanto entra, a sinistra compare «Dal patrimonio». */
+   Se in un anno si spende più di quanto entra, a sinistra compare «Dal patrimonio».
+   Il risparmio si divide ancora in «Investito» e «Non investito»: l'investito è la
+   riga «Risparmio Investito» delle schede degli anni (acquisti meno vendite). */
 let flussiDati = null, flussiErr = null, flussiAnno = null, nodoSel = null;
 function caricaFlussi(){
   if(flussiDati === null){ const r = datiRicordati("flussi"); if(r && r.d) flussiDati = r.d; }
@@ -203,6 +205,21 @@ function caricaFlussi(){
   const ridisegna = () => { if(vista === "year" && stat && $("flussiBox")) sicuro(disegnaFlussi); };
   p.then(d => { if(!valida("flussi", p)) return; flussiDati = d; flussiErr = null; ridisegna(); },
          e => { if(!valida("flussi", p)) return; flussiErr = (e && e.message) || String(e); ridisegna(); });
+  // l'investito arriva con i titoli del portafoglio
+  if(typeof caricaTitoli === "function" && cfg.url && cfg.pin) caricaTitoli().then(ridisegna, () => {});
+}
+
+/* investito netto dell'anno (acquisti − vendite); null se il foglio non ce l'ha */
+function investitoAnno(anno, finoA){
+  const V = typeof tit !== "undefined" && tit && tit.versati;
+  if(!V) return null;
+  let tot = 0, n = 0;
+  for(let m = 1; m <= (finoA || 12); m++){
+    const x = V[anno + "-" + String(m).padStart(2, "0")];
+    if(x == null || x === "" || !isFinite(Number(x))) continue;
+    tot += Number(x); n++;
+  }
+  return n ? tot : null;
 }
 
 function nodiFlussi(a, f){
@@ -241,9 +258,20 @@ function disegnaFlussi(){
   const W = Math.max(300, Math.round(box.clientWidth || 340));
   const LW = Math.round(W * 0.27), NW = 9, G = 6, LH = 30;  // spazio etichette, larghezza nodi, distanza, riga etichetta
   const k = 300 / T;                                       // px per euro: il totale è alto 300 px
-  const xL = LW, xC = Math.round(W / 2 - NW / 2), xR = W - LW - NW;
+  const xL = LW, xR = W - LW - NW;
+  const corrente = a.anno === stat.annoCorrente, risp = E - S;
+  const inv = investitoAnno(a.anno, corrente ? stat.meseCorrente : 12);
+  // il risparmio si apre in due solo se c'è davvero qualcosa di investito
+  const daRisp = risp > 0 && inv > 0.5 ? Math.min(inv, risp) : 0;
+  const xC = Math.round(daRisp ? xL + (xR - xL) * .42 : W / 2 - NW / 2), xM = Math.round(xC + (xR - xC) * .5);
+  if(daRisp){
+    dx.pop();
+    dx.push({nome:"Investito", v:daRisp, tipo:"inv"});
+    if(risp - daRisp > 0.5) dx.push({nome:"Non investito", v:risp - daRisp, tipo:"fermo"});
+  }
+  const delRisp = d => d.tipo === "inv" || d.tipo === "fermo";
 
-  const colore = d => d.tipo === "risp" ? P.bene : d.tipo === "deficit" ? P.male
+  const colore = d => d.tipo === "risp" || d.tipo === "inv" ? P.bene : d.tipo === "fermo" ? P.testo3 : d.tipo === "deficit" ? P.male
                     : d.tipo === "in" ? P.primario : col(d.nome);
   // ogni nodo ha uno spazio alto almeno quanto la sua etichetta, così il nome
   // resta sempre accanto alla sua barra; le colonne poi si centrano in verticale
@@ -261,7 +289,7 @@ function disegnaFlussi(){
     const m = (x0 + x1) / 2;
     return `M${x0},${a0}C${m},${a0} ${m},${a1} ${x1},${a1}L${x1},${b1}C${m},${b1} ${m},${b0} ${x0},${b0}Z`;
   };
-  const acceso = d => !nodoSel || nodoSel === d.nome;
+  const acceso = d => !nodoSel || nodoSel === d.nome || (nodoSel === "Risparmio" && delRisp(d));
   let links = "", nodi = "", yc = cY;
   sx.forEach(d => {
     const h = d.v * k;
@@ -269,11 +297,24 @@ function disegnaFlussi(){
     yc += h;
   });
   yc = cY;
-  dx.forEach(d => {
+  dx.filter(d => !delRisp(d)).forEach(d => {
     const h = d.v * k;
     links += `<path data-flu="${esc(d.nome)}" d="${banda(xC + NW, yc, yc + h, xR, d.y, d.y + h)}" fill="${colore(d)}" opacity="${acceso(d) ? .32 : .08}"/>`;
     yc += h;
   });
+  if(daRisp){                                  // colonna in più: risparmio → investito / non investito
+    const parti = dx.filter(delRisp), h = risp * k;
+    const ult = parti[parti.length - 1], yM = Math.min(H - h, Math.max(0, (yc + (parti[0].y + ult.y + ult.h - h) / 2) / 2));
+    const on = !nodoSel || nodoSel === "Risparmio" || parti.some(d => d.nome === nodoSel);
+    links += `<path data-flu="Risparmio" d="${banda(xC + NW, yc, yc + h, xM, yM, yM + h)}" fill="${P.bene}" opacity="${on ? .32 : .08}"/>`;
+    let ym = yM;
+    parti.forEach(d => {
+      links += `<path data-flu="${esc(d.nome)}" d="${banda(xM + NW, ym, ym + d.v * k, xR, d.y, d.y + d.v * k)}" fill="${colore(d)}" opacity="${acceso(d) ? .32 : .08}"/>`;
+      ym += d.v * k;
+    });
+    nodi += `<rect data-flu="Risparmio" x="${xM}" y="${yM}" width="${NW}" height="${Math.max(1.5, h)}" rx="2.5" fill="${P.bene}" opacity="${on ? 1 : .35}"/>`;
+    if(h >= 74) nodi += `<text data-flu="Risparmio" transform="translate(${xM - 5},${yM + h / 2}) rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="${P.testo}" opacity="${on ? 1 : .45}">Risparmio</text>`;
+  }
   [...sx.map(d => [d, xL]), ...dx.map(d => [d, xR])].forEach(([d, x]) => {
     nodi += `<rect data-flu="${esc(d.nome)}" x="${x}" y="${d.y}" width="${NW}" height="${d.h}" rx="2.5" fill="${colore(d)}" opacity="${acceso(d) ? 1 : .35}"/>`;
   });
@@ -283,20 +324,19 @@ function disegnaFlussi(){
   const etichette = (arr, x, ancora) => {
     const pos = arr.map(d => ({d, y: d.ly}));
     return pos.map(({d, y}) => {
-      const base = d.tipo === "cat" || d.tipo === "risp" ? E : T;
+      const base = d.tipo === "in" || d.tipo === "deficit" ? T : E;
       const q = base ? d.v / base * 100 : 0, pct = q > 0 && q < 1 ? "<1" : Math.round(q);
       const nome = d.nome.length > 14 ? d.nome.slice(0, 13) + "…" : d.nome;
       const op = acceso(d) ? 1 : .45;
       return `<g data-flu="${esc(d.nome)}" opacity="${op}" style="cursor:pointer">
         <rect x="${ancora === "end" ? x - LW + 2 : x}" y="${y}" width="${LW - 4}" height="${LH}" fill="transparent"/>
-        <text x="${x}" y="${y + 12}" text-anchor="${ancora}" font-size="12.5" font-weight="600" fill="${d.tipo === "risp" ? P.bene : P.testo}">${esc(nome)}</text>
+        <text x="${x}" y="${y + 12}" text-anchor="${ancora}" font-size="12.5" font-weight="600" fill="${d.tipo === "risp" || d.tipo === "inv" ? P.bene : P.testo}">${esc(nome)}</text>
         <text x="${x}" y="${y + 25}" text-anchor="${ancora}" font-size="11" fill="${P.testo3}">${eur0(d.v)} · ${pct}%</text></g>`;
     }).join("");
   };
   const testi = etichette(sx, xL - 6, "end") + etichette(dx, xR + NW + 6, "start");
 
-  const risp = E - S, tasso = E ? risp / E : 0;
-  const corrente = a.anno === stat.annoCorrente;
+  const tasso = E ? risp / E : 0;
   const cifra = (t, v, c) => `<div style="flex:1;min-width:0"><small style="display:block;font-size:12px;color:${P.testo3}">${t}</small>
       <b style="font-size:16px;font-weight:700;white-space:nowrap;${c ? "color:" + c : ""}">${v}</b></div>`;
   const sopra = `<div style="display:flex;gap:10px;margin:0 0 14px">${cifra("Entrate", eur0(E))}${cifra("Uscite", eur0(S))}${
@@ -304,18 +344,27 @@ function disegnaFlussi(){
 
   let dett = "";
   if(nodoSel){
-    const d = [...sx, ...dx].find(x => x.nome === nodoSel);
+    const d = [...sx, ...dx].find(x => x.nome === nodoSel) || (daRisp && nodoSel === "Risparmio" ? {nome:"Risparmio", v:risp, tipo:"risp"} : null);
     if(d){
       const frase = d.tipo === "in" ? `${Math.round(d.v / E * 100)}% delle entrate · ${eur0(d.v / (corrente ? f.mesi || 12 : 12))}/mese`
         : d.tipo === "deficit" ? "spese coperte con i risparmi degli anni prima"
         : d.tipo === "risp" ? `${Math.round(d.v / E * 100)}% di quello che è entrato è rimasto`
+        : d.tipo === "inv" ? `${Math.round(d.v / risp * 100)}% del risparmio · acquisti meno vendite`
+        : d.tipo === "fermo" ? `${Math.round(d.v / risp * 100)}% del risparmio non è finito in titoli`
         : `${Math.round(d.v / S * 100)}% delle uscite · ${Math.round(d.v / E * 100)}% delle entrate`;
       dett = `<div class="piedi"><span><b>${esc(d.nome)}</b> · ${eur0(d.v)}</span><span>${frase}</span></div>`;
     }
   }
   if(!dett) dett = `<div class="piedi"><span>Entrate dalla scheda «Income»${corrente ? " fino a " + MESI[(f.mesi || stat.meseCorrente) - 1].toLowerCase() : ""}</span></div>`;
 
+  // casi che il disegno non può mostrare: investito più del risparmio, oppure più vendite che acquisti
+  if(!nodoSel && inv != null){
+    const oltre = inv - Math.max(0, risp);
+    if(inv < -0.5) dett += `<div class="piedi"><span>Nel ${a.anno} hai venduto titoli per <b>${eur0(-inv)}</b> più di quanto hai comprato</span></div>`;
+    else if(inv > 0.5 && oltre > 0.5) dett += `<div class="piedi"><span>Hai investito <b>${eur0(inv)}</b>${risp > 0 ? `: ${eur0(oltre)} più del risparmio dell'anno` : ", tutto preso da quello che avevi già"}</span></div>`;
+  }
+
   box.innerHTML = `${sopra}<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img"
-      aria-label="Entrate ${eur0(E)}, uscite ${eur0(S)} nel ${a.anno}" style="display:block;overflow:visible;font-family:inherit">
+      aria-label="Entrate ${eur0(E)}, uscite ${eur0(S)}${daRisp ? `, investiti ${eur0(inv)}` : ""} nel ${a.anno}" style="display:block;overflow:visible;font-family:inherit">
       ${links}${nodi}${testi}</svg>${dett}`;
 }
